@@ -1,16 +1,16 @@
-export function createToyCharacter(THREE) {
+export function createToyCharacter(THREE, options = {}) {
   const root = new THREE.Group();
   const visual = new THREE.Group();
   root.add(visual);
 
   const mat = (color, roughness = 0.72) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
-  const bodyMat = mat(0xff8b62);
-  const headMat = mat(0xffd2a3);
+  const bodyMat = mat(options.bodyColor ?? 0xff8b62);
+  const headMat = mat(options.headColor ?? 0xffd2a3);
   const darkMat = mat(0x27334d);
   const whiteMat = mat(0xffffff, 0.35);
   const eyeMat = mat(0x17243a, 0.35);
-  const shoeMat = mat(0x5b63d8);
-  const accentMat = mat(0xc8ff65);
+  const shoeMat = mat(options.shoeColor ?? 0x5b63d8);
+  const accentMat = mat(options.accentColor ?? 0xc8ff65);
 
   const sphere = (parent, radius, material, position, scale) => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16), material);
@@ -40,6 +40,16 @@ export function createToyCharacter(THREE) {
   sphere(visual, 0.13, headMat, [-0.39, 2.0, 0], [0.8, 1.1, 0.8]);
   sphere(visual, 0.13, headMat, [0.39, 2.0, 0], [0.8, 1.1, 0.8]);
   sphere(visual, 0.12, accentMat, [0.05, 2.31, -0.02], [0.85, 1.15, 0.85]);
+  if (options.ears) {
+    sphere(visual, 0.19, accentMat, [-0.35, 2.2, -0.02], [0.55, 1.7, 0.6]);
+    sphere(visual, 0.19, accentMat, [0.35, 2.2, -0.02], [0.55, 1.7, 0.6]);
+  }
+  if (options.visor) {
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.13, 0.12), accentMat);
+    visor.position.set(0, 2.03, 0.37);
+    visor.castShadow = true;
+    visual.add(visor);
+  }
 
   // Eyes face the positive Z direction.
   sphere(visual, 0.105, whiteMat, [-0.16, 1.98, 0.365], [1, 1.1, 0.48]);
