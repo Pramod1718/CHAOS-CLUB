@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101426" />
+    <meta name="description" content="CHAOS CLUB. Quick games, big chaos." />
+    <title>CHAOS CLUB</title>
+  </head>
+  <body>
+    <main id="app">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Chaos Club home"><span class="brand-mark">C</span> CHAOS CLUB</a>
+        <span class="mode-label">MINI GAME <b>01</b></span>
+      </header>
+      <section class="game-shell" aria-label="Don't Fall game">
+        <div id="game-container"></div>
+        <div class="mobile-controls" aria-label="Touch controls">
+          <div class="joystick-wrap">
+            <span class="control-caption">MOVE</span>
+            <div id="joystick" class="joystick" role="application" aria-label="Virtual joystick">
+              <div id="joystick-knob" class="joystick-knob"></div>
+            </div>
+          </div>
+          <button id="dash-button" class="dash-button" type="button">DASH</button>
+        </div>
+      </section>
+      <footer class="footer"><span>STAY ON THE TILES</span><span>DESKTOP: WASD / ARROWS</span></footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
