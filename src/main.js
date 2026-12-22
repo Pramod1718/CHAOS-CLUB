@@ -23,6 +23,7 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
 const characterName = document.querySelector("#character-name");
+const characterDescription = document.querySelector("#character-description");
 const colorName = document.querySelector("#color-name");
 const characterButtons = [
   document.querySelector("#character-bubble"),
@@ -170,9 +171,9 @@ for (let i = 0; i < 9; i += 1) {
 }
 
 const characterLooks = [
-  { id: "bubble", name: "BUBBLE BOT", headColor: 0xffd2a3, shoeColor: 0x5b63d8 },
-  { id: "sprout", name: "SPROUT", headColor: 0xc9f19a, shoeColor: 0x477c59, ears: true },
-  { id: "comet", name: "COMET", headColor: 0xb7d9ff, shoeColor: 0x394c78, visor: true }
+  { id: "bubble", name: "BUBBLE BOT", description: "A cheerful all-rounder with a big heart and bouncy steps.", headColor: 0xffd2a3, shoeColor: 0x5b63d8 },
+  { id: "sprout", name: "SPROUT", description: "A curious little explorer, ready to grow into the chaos.", headColor: 0xc9f19a, shoeColor: 0x477c59, ears: true },
+  { id: "comet", name: "COMET", description: "A speedy space cadet with a visor and cosmic confidence.", headColor: 0xb7d9ff, shoeColor: 0x394c78, visor: true }
 ];
 const suitColors = {
   coral: { label: "CORAL", value: 0xff8b62, accent: 0xc8ff65 },
@@ -188,6 +189,41 @@ const hazardGeometry = new THREE.SphereGeometry(0.58, 20, 16);
 const hazardRingGeometry = new THREE.TorusGeometry(0.61, 0.055, 8, 24);
 const hazardRingMaterial = new THREE.MeshStandardMaterial({ color: 0xffd16a, roughness: 0.38 });
 scene.add(character);
+
+// A small turntable gives the selected toy a proper pre-match showroom.
+const showroom = new THREE.Group();
+const podiumBase = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.34, 1.48, 0.24, 48),
+  new THREE.MeshStandardMaterial({ color: 0x476b8b, roughness: 0.48, metalness: 0.12 })
+);
+podiumBase.position.y = -0.02;
+podiumBase.castShadow = true;
+podiumBase.receiveShadow = true;
+showroom.add(podiumBase);
+const podiumTop = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.22, 1.34, 0.12, 48),
+  new THREE.MeshStandardMaterial({ color: 0xffd36e, roughness: 0.42, metalness: 0.08 })
+);
+podiumTop.position.y = 0.16;
+podiumTop.castShadow = true;
+showroom.add(podiumTop);
+const podiumRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.42, 0.045, 10, 56),
+  new THREE.MeshStandardMaterial({ color: 0xff9277, emissive: 0x6f281c, emissiveIntensity: 0.18, roughness: 0.35 })
+);
+podiumRing.rotation.x = Math.PI / 2;
+podiumRing.position.y = 0.12;
+showroom.add(podiumRing);
+const halo = new THREE.Mesh(
+  new THREE.TorusGeometry(1.08, 0.035, 10, 56),
+  new THREE.MeshStandardMaterial({ color: 0x9cf0d0, emissive: 0x2b8b75, emissiveIntensity: 0.22, roughness: 0.35 })
+);
+halo.rotation.x = Math.PI / 2;
+halo.position.y = 2.85;
+showroom.add(halo);
+scene.add(showroom);
+showroom.visible = true;
+const showroomCameraPosition = new THREE.Vector3(0, 4.15, 7.6);
 
 const state = {
   running: false,
@@ -258,6 +294,7 @@ function applyCharacter() {
   character = nextCharacter;
   scene.add(character);
   characterName.textContent = look.name;
+  characterDescription.textContent = look.description;
   colorName.textContent = color.label;
   characterButtons.forEach((button, index) => {
     const active = index === selectedLook;
@@ -395,6 +432,11 @@ function resetArena() {
 }
 
 function showOverlay(kicker, title, copy, buttonText) {
+  showroom.visible = true;
+  character.position.set(0, 0, 0);
+  character.rotation.set(0, 0, 0);
+  state.jumpHeight = 0;
+  state.falling = false;
   dialogKicker.textContent = kicker;
   dialogTitle.innerHTML = title;
   dialogCopy.textContent = copy;
@@ -404,6 +446,7 @@ function showOverlay(kicker, title, copy, buttonText) {
 
 function hideOverlay() {
   overlay.classList.add("is-hidden");
+  showroom.visible = false;
 }
 
 function startGame() {
@@ -543,6 +586,13 @@ function updatePlayer(dt) {
 }
 
 function updateCamera(dt) {
+  if (!state.running) {
+    showroomCameraPosition.set(0, 4.15, 7.6);
+    camera.position.lerp(showroomCameraPosition, 1 - Math.exp(-3.8 * dt));
+    cameraTarget.set(0, 1.12, 0);
+    camera.lookAt(cameraTarget);
+    return;
+  }
   const distance = window.matchMedia("(max-width: 700px)").matches ? 9.6 : 10.2;
   const height = window.matchMedia("(max-width: 700px)").matches ? 7.0 : 6.6;
   cameraDesired.set(
@@ -557,7 +607,14 @@ function updateCamera(dt) {
 
 function updateGame(dt) {
   elapsedTime += dt * 1000;
-  if (!state.running) return;
+  if (!state.running) {
+    if (showroom.visible) {
+      character.rotation.y += dt * 0.42;
+      animateToyCharacter(character, { moveAmount: 0, jumpHeight: 0, falling: false }, elapsedTime * 0.001);
+      halo.rotation.z += dt * 0.28;
+    }
+    return;
+  }
   state.elapsed += dt * 1000;
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
   timeValue.textContent = String(Math.ceil(remaining));
