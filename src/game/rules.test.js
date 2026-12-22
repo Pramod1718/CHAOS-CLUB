@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, chooseWaveTiles } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -28,4 +28,19 @@ test("chooseWaveTiles only selects safe tiles", () => {
   const selected = chooseWaveTiles(tiles, 2, () => 0);
   assert.equal(selected.length, 2);
   assert.ok(selected.every((id) => id !== 1));
+});
+
+test("hasSafeSupport keeps the player supported across narrow tile seams", () => {
+  const grid = { minX: -1, minZ: -1, columns: 2, rows: 2, tileSize: 0.9, gap: 0.1, stride: 1 };
+  const tiles = [
+    { id: 0, state: "safe" },
+    { id: 1, state: "safe" },
+    { id: 2, state: "safe" },
+    { id: 3, state: "safe" }
+  ];
+  assert.equal(hasSafeSupport(-0.05, -0.05, grid, tiles, 0.46), true);
+  tiles.forEach((tile) => { tile.state = "gone"; });
+  assert.equal(hasSafeSupport(-0.05, -0.05, grid, tiles, 0.46), false);
+  tiles[0].state = "safe";
+  assert.equal(hasSafeSupport(-0.5, -0.5, grid, tiles, 0.46), true);
 });
