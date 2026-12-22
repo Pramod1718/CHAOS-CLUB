@@ -110,3 +110,18 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+
+.mode-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 15px 0 16px; text-align: left; }
+.mode-option { min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; padding: 11px 10px; border: 2px solid #dce9ed; border-radius: 13px; color: #526d84; background: #f7fbfc; cursor: pointer; text-align: left; transition: border-color 140ms ease, transform 140ms ease, background 140ms ease; }
+.mode-option strong { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: #fff; background: #8aa4b7; font-size: 10px; }
+.mode-option span { font-size: 9px; font-weight: 1000; letter-spacing: .35px; }
+.mode-option small { color: #8194a4; font-size: 8px; font-weight: 800; line-height: 1.25; }
+.mode-option.is-selected { border-color: #ff987c; background: #fff3ed; transform: translateY(-2px); }
+.mode-option.is-selected strong { background: #ff896d; }
+.mode-option:focus-visible { outline: 3px solid #385f83; outline-offset: 3px; }
+@media (max-width: 440px) {
+  .mode-picker { grid-template-columns: 1fr; gap: 7px; margin: 11px 0 13px; }
+  .mode-option { padding: 8px 10px; }
+  .mode-option strong { width: 25px; height: 25px; }
+}
