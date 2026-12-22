@@ -22,6 +22,14 @@ const dialogKicker = document.querySelector("#dialog-kicker");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
+const characterName = document.querySelector("#character-name");
+const colorName = document.querySelector("#color-name");
+const characterButtons = [
+  document.querySelector("#character-bubble"),
+  document.querySelector("#character-sprout"),
+  document.querySelector("#character-comet")
+];
+const colorButtons = [...document.querySelectorAll(".color-option")];
 const fallModeButton = document.querySelector("#mode-fall");
 const dodgeModeButton = document.querySelector("#mode-dodge");
 const modeLabel = document.querySelector("#mode-label");
@@ -161,7 +169,20 @@ for (let i = 0; i < 9; i += 1) {
   decorGroup.add(ring);
 }
 
-const character = createToyCharacter(THREE);
+const characterLooks = [
+  { id: "bubble", name: "BUBBLE BOT", headColor: 0xffd2a3, shoeColor: 0x5b63d8 },
+  { id: "sprout", name: "SPROUT", headColor: 0xc9f19a, shoeColor: 0x477c59, ears: true },
+  { id: "comet", name: "COMET", headColor: 0xb7d9ff, shoeColor: 0x394c78, visor: true }
+];
+const suitColors = {
+  coral: { label: "CORAL", value: 0xff8b62, accent: 0xc8ff65 },
+  blue: { label: "BLUE", value: 0x579fe0, accent: 0xffd166 },
+  purple: { label: "PURPLE", value: 0x9b83df, accent: 0x8df0d0 },
+  lime: { label: "LIME", value: 0x8ecb64, accent: 0xff987c }
+};
+let selectedLook = 0;
+let selectedColor = "coral";
+let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
 const hazardGeometry = new THREE.SphereGeometry(0.58, 20, 16);
 const hazardRingGeometry = new THREE.TorusGeometry(0.61, 0.055, 8, 24);
@@ -221,6 +242,33 @@ function setTileState(tile, nextState, now = elapsedTime) {
     tile.userData.trim.visible = false;
     tile.userData.recoverAt = now + TILE_RECOVERY;
   }
+}
+
+function applyCharacter() {
+  const look = characterLooks[selectedLook];
+  const color = suitColors[selectedColor];
+  const nextCharacter = createToyCharacter(THREE, {
+    ...look,
+    bodyColor: color.value,
+    accentColor: color.accent
+  });
+  nextCharacter.position.copy(character.position);
+  nextCharacter.rotation.copy(character.rotation);
+  scene.remove(character);
+  character = nextCharacter;
+  scene.add(character);
+  characterName.textContent = look.name;
+  colorName.textContent = color.label;
+  characterButtons.forEach((button, index) => {
+    const active = index === selectedLook;
+    button.classList.toggle("is-selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  colorButtons.forEach((button) => {
+    const active = button.dataset.color === selectedColor;
+    button.classList.toggle("is-selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
 function setMode(mode) {
@@ -581,6 +629,20 @@ dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); 
 playButton.addEventListener("click", startGame);
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
+characterButtons.forEach((button, index) => {
+  button.addEventListener("click", () => {
+    if (state.running) return;
+    selectedLook = index;
+    applyCharacter();
+  });
+});
+colorButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    if (state.running) return;
+    selectedColor = button.dataset.color;
+    applyCharacter();
+  });
+});
 
 renderer.domElement.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button === 0) {
@@ -619,6 +681,7 @@ showOverlay(
   "LET'S PLAY"
 );
 setMode("fall");
+applyCharacter();
 
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
