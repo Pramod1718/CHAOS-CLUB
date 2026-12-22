@@ -171,3 +171,28 @@ button { font: inherit; }
   .color-heading { margin-top: 5px; }
   .color-option { width: 17px; height: 17px; }
 }
+
+
+/* Pre-match 3D showroom details */
+.character-description {
+  min-height: 28px;
+  margin: 2px auto 9px !important;
+  color: #7b8fa2 !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+}
+.character-option { min-height: 77px; }
+.character-option:hover { border-color: #f3b39e; transform: translateY(-2px); }
+.color-option:hover { transform: scale(1.12); }
+@media (max-width: 440px) {
+  .character-description { min-height: 25px; margin-bottom: 6px !important; font-size: 9px !important; }
+  .character-option { min-height: 66px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .character-description { display: none; }
+  .character-option { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-option:hover, .color-option:hover { transform: none; }
+}
