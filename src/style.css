@@ -263,3 +263,27 @@ button { font: inherit; }
   .pause-button { padding: 8px 11px; font-size: 8px; }
   .pause-dialog { padding: 23px 20px 19px; }
 }
+
+
+/* Sound controls */
+.sound-button {
+  pointer-events: auto;
+  align-self: flex-start;
+  margin-left: auto;
+  padding: 9px 13px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  color: #fff;
+  background: #4c9a83e8;
+  box-shadow: 0 4px 0 #28445b55;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 1000;
+  letter-spacing: 1px;
+}
+.sound-button:hover { background: #327b68; }
+.sound-button:focus-visible { outline: 3px solid #385f83; outline-offset: 3px; }
+.pause-button { margin-left: 0; }
+@media (max-width: 760px) {
+  .sound-button { padding: 8px 9px; font-size: 7px; letter-spacing: .5px; }
+}
