@@ -43,4 +43,6 @@ test("hasSafeSupport keeps the player supported across narrow tile seams", () =>
   assert.equal(hasSafeSupport(-0.05, -0.05, grid, tiles, 0.46), false);
   tiles[0].state = "safe";
   assert.equal(hasSafeSupport(-0.5, -0.5, grid, tiles, 0.46), true);
+  tiles[0].state = "warning";
+  assert.equal(hasSafeSupport(-0.5, -0.5, grid, tiles, 0.46), true);
 });
