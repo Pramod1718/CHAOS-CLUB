@@ -22,6 +22,11 @@ const dialogKicker = document.querySelector("#dialog-kicker");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
+const pauseButton = document.querySelector("#pause-button");
+const pauseOverlay = document.querySelector("#pause-overlay");
+const resumeButton = document.querySelector("#resume-button");
+const restartButton = document.querySelector("#restart-button");
+const quitButton = document.querySelector("#quit-button");
 const characterName = document.querySelector("#character-name");
 const characterDescription = document.querySelector("#character-description");
 const colorName = document.querySelector("#color-name");
@@ -227,6 +232,7 @@ const showroomCameraPosition = new THREE.Vector3(0, 4.15, 7.6);
 
 const state = {
   running: false,
+  paused: false,
   finished: false,
   elapsed: 0,
   nextWaveAt: WAVE_INTERVAL,
@@ -432,6 +438,8 @@ function resetArena() {
 }
 
 function showOverlay(kicker, title, copy, buttonText) {
+  pauseOverlay.hidden = true;
+  pauseButton.hidden = true;
   showroom.visible = true;
   character.position.set(0, 0, 0);
   character.rotation.set(0, 0, 0);
@@ -451,8 +459,11 @@ function hideOverlay() {
 
 function startGame() {
   if (state.running) return;
+  pauseOverlay.hidden = true;
+  state.paused = false;
   resetArena();
   state.running = true;
+  pauseButton.hidden = false;
   state.finished = false;
   hideOverlay();
 }
@@ -461,6 +472,9 @@ function finishGame(won) {
   if (state.finished) return;
   state.finished = true;
   state.running = false;
+  state.paused = false;
+  pauseOverlay.hidden = true;
+  pauseButton.hidden = true;
   state.velocityX = 0;
   state.velocityZ = 0;
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
@@ -472,6 +486,49 @@ function finishGame(won) {
     won ? (state.mode === "fall" ? "45 seconds survived. The whole arena is cheering for you." : "You dodged the chaos for 45 seconds. Nice moves!") : "You stayed in for " + survived + " seconds. Give it another run.",
     "PLAY AGAIN"
   );
+}
+
+function pauseGame() {
+  if (!state.running || state.finished || state.paused) return;
+  state.paused = true;
+  state.velocityX = 0;
+  state.velocityZ = 0;
+  state.move = { x: 0, y: 0 };
+  resetJoystick();
+  pauseOverlay.hidden = false;
+  pauseButton.textContent = "RESUME";
+  statusValue.textContent = "GAME PAUSED";
+}
+
+function resumeGame() {
+  if (!state.running || !state.paused) return;
+  state.paused = false;
+  pauseOverlay.hidden = true;
+  pauseButton.textContent = "PAUSE";
+  statusValue.textContent = state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!";
+}
+
+function togglePause() {
+  if (!state.running || state.finished) return;
+  if (state.paused) resumeGame();
+  else pauseGame();
+}
+
+function restartGame() {
+  state.running = false;
+  state.paused = false;
+  state.finished = false;
+  pauseOverlay.hidden = true;
+  startGame();
+}
+
+function quitToMenu() {
+  state.running = false;
+  state.paused = false;
+  state.finished = false;
+  pauseOverlay.hidden = true;
+  resetArena();
+  showOverlay("BACK TO THE CLUB", "READY FOR<br /><span>ANOTHER?</span>", "Choose a mini-game and character, then jump back in.", "LET'S PLAY");
 }
 
 function getKeyboardInput() {
@@ -498,6 +555,10 @@ window.addEventListener("keydown", (event) => {
     jump();
   }
   if (event.code === "ShiftLeft" || event.code === "ShiftRight") dash();
+  if (event.code === "Escape" || event.code === "KeyP") {
+    event.preventDefault();
+    togglePause();
+  }
   if (event.code === "Enter" && !state.running) startGame();
 });
 
@@ -607,6 +668,7 @@ function updateCamera(dt) {
 
 function updateGame(dt) {
   elapsedTime += dt * 1000;
+  if (state.paused) return;
   if (!state.running) {
     if (showroom.visible) {
       character.rotation.y += dt * 0.42;
@@ -684,6 +746,10 @@ const resetJoystick = bindJoystick();
 jumpButton.addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
 dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); dash(); });
 playButton.addEventListener("click", startGame);
+pauseButton.addEventListener("click", togglePause);
+resumeButton.addEventListener("click", resumeGame);
+restartButton.addEventListener("click", restartGame);
+quitButton.addEventListener("click", quitToMenu);
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 characterButtons.forEach((button, index) => {
