@@ -667,8 +667,8 @@ function updateCamera(dt) {
 }
 
 function updateGame(dt) {
-  elapsedTime += dt * 1000;
   if (state.paused) return;
+  elapsedTime += dt * 1000;
   if (!state.running) {
     if (showroom.visible) {
       character.rotation.y += dt * 0.42;
