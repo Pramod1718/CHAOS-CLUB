@@ -87,7 +87,7 @@ class DontFallScene extends Phaser.Scene {
       .setDepth(4);
     this.physics.add.existing(this.player);
     this.player.body.setCircle(15);
-    this.player.body.setCollideWorldBounds(false);
+    this.player.body.setCollideWorldBounds(true);
     this.player.body.setDamping(true);
     this.player.body.setDrag(950, 950);
     this.player.body.setMaxVelocity(280, 280);
@@ -215,6 +215,7 @@ class DontFallScene extends Phaser.Scene {
     };
     this.tileSize = cellSize;
     this.tileGap = tileGap;
+    this.physics.world.setBounds(this.arena.x, this.arena.y, this.arena.width, this.arena.height);
     this.tiles.forEach((tile, index) => {
       const col = index % this.columns;
       const row = Math.floor(index / this.columns);
@@ -344,9 +345,6 @@ class DontFallScene extends Phaser.Scene {
     const movement = this.getMovementInput();
     const speed = this.time.now < this.lastDashAt + 180 ? 520 : 205;
     this.player.body.setVelocity(movement.x * speed, movement.y * speed);
-    const radius = 16;
-    this.player.x = clamp(this.player.x, this.arena.x + radius, this.arena.x + this.arena.width - radius);
-    this.player.y = clamp(this.player.y, this.arena.y + radius, this.arena.y + this.arena.height - radius);
     this.playerGlow.setPosition(this.player.x, this.player.y);
     this.playerGlow.setAlpha(0.1 + Math.sin(this.time.now / 140) * 0.035);
 
