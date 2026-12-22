@@ -3,18 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#101426" />
-    <meta name="description" content="CHAOS CLUB. Quick games, big chaos." />
-    <title>CHAOS CLUB</title>
+    <meta name="theme-color" content="#8bdcf2" />
+    <meta name="description" content="CHAOS CLUB. Jump in, stay on the tiles, and survive the chaos." />
+    <title>CHAOS CLUB | Don't Fall!</title>
   </head>
   <body>
     <main id="app">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Chaos Club home"><span class="brand-mark">C</span> CHAOS CLUB</a>
-        <span class="mode-label">MINI GAME <b>01</b></span>
+        <a class="brand" href="/" aria-label="Chaos Club home">
+          <span class="brand-mark">C</span>
+          <span>CHAOS CLUB</span>
+        </a>
+        <div class="topbar-right"><span class="online-dot"></span><span>ARCADE PARTY</span><span class="game-number">GAME 01</span></div>
       </header>
-      <section class="game-shell" aria-label="Don't Fall game">
+
+      <section class="game-shell" aria-label="Don't Fall 3D game">
         <div id="game-container"></div>
+
+        <div class="hud">
+          <div class="hud-card timer-card"><span class="hud-label">SURVIVE</span><strong id="time-value">45</strong><span class="hud-unit">SECONDS</span></div>
+          <div class="hud-card wave-card"><span class="hud-label">ROUND</span><strong id="wave-value">01</strong><span class="hud-unit">DON'T FALL</span></div>
+          <div class="hud-tip" id="status-value">FIND YOUR FEET</div>
+        </div>
+
+        <div class="screen-overlay" id="screen-overlay">
+          <div class="dialog">
+            <div class="dialog-kicker" id="dialog-kicker">WELCOME TO THE CLUB</div>
+            <h1 id="dialog-title">DON'T<br /><span>FALL!</span></h1>
+            <p id="dialog-copy">The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds.</p>
+            <button id="play-button" class="play-button" type="button">LET'S PLAY <span aria-hidden="true">→</span></button>
+            <div class="dialog-controls">MOVE <b>WASD</b> / <b>ARROWS</b><i></i> JUMP <b>SPACE</b><i></i> DASH <b>SHIFT</b></div>
+          </div>
+        </div>
+
         <div class="mobile-controls" aria-label="Touch controls">
           <div class="joystick-wrap">
             <span class="control-caption">MOVE</span>
@@ -22,10 +43,15 @@
               <div id="joystick-knob" class="joystick-knob"></div>
             </div>
           </div>
-          <button id="dash-button" class="dash-button" type="button">DASH</button>
+          <div class="action-controls">
+            <button id="jump-button" class="action-button jump-button" type="button">JUMP</button>
+            <button id="dash-button" class="action-button dash-button" type="button">DASH</button>
+          </div>
         </div>
+        <div class="camera-hint">DRAG TO LOOK AROUND</div>
       </section>
-      <footer class="footer"><span>STAY ON THE TILES</span><span>DESKTOP: WASD / ARROWS</span></footer>
+
+      <footer class="footer"><span>STAY ON THE TILES. TRUST NO TILE.</span><span>DESKTOP: WASD / SPACE / SHIFT</span></footer>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
