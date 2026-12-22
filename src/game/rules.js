@@ -13,25 +13,24 @@ export function normalizeVector(x, y) {
   return { x: x / length, y: y / length };
 }
 
-export function tileIndexAt(x, y, bounds, columns, rows) {
-  if (
-    x < bounds.x || y < bounds.y ||
-    x >= bounds.x + bounds.width || y >= bounds.y + bounds.height
-  ) return -1;
+// Returns -1 for gaps and positions outside the actual tile surfaces.
+export function tileIndexAt(x, z, grid) {
+  const column = Math.floor((x - grid.minX) / grid.stride);
+  const row = Math.floor((z - grid.minZ) / grid.stride);
+  if (column < 0 || column >= grid.columns || row < 0 || row >= grid.rows) return -1;
 
-  const column = Math.floor(((x - bounds.x) / bounds.width) * columns);
-  const row = Math.floor(((y - bounds.y) / bounds.height) * rows);
-  return row * columns + column;
+  const localX = x - (grid.minX + column * grid.stride);
+  const localZ = z - (grid.minZ + row * grid.stride);
+  if (localX < 0 || localX > grid.tileSize || localZ < 0 || localZ > grid.tileSize) return -1;
+  return row * grid.columns + column;
 }
 
 export function chooseWaveTiles(tiles, count, random = Math.random) {
   const available = tiles.filter((tile) => tile.state === "safe");
   const shuffled = [...available];
-
   for (let i = shuffled.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
-
   return shuffled.slice(0, Math.min(count, shuffled.length)).map((tile) => tile.id);
 }
