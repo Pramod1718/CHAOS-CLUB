@@ -8,7 +8,7 @@ import {
   TILE_RECOVERY,
   clamp,
   normalizeVector,
-  tileIndexAt,
+  hasSafeSupport,
   chooseWaveTiles
 } from "./game/rules.js";
 
@@ -31,7 +31,7 @@ scene.background = new THREE.Color(0x8bdcf2);
 scene.fog = new THREE.Fog(0x8bdcf2, 24, 58);
 
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
-camera.position.set(0, 7.2, 10.5);
+camera.position.set(0, 8.2, 10.8);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
@@ -389,9 +389,9 @@ function updatePlayer(dt) {
     state.jumpHeight += state.verticalVelocity * dt;
   }
 
-  const tileId = tileIndexAt(character.position.x, character.position.z, grid);
-  const tile = tileId >= 0 ? tiles[tileId] : null;
-  if (!state.falling && state.jumpHeight <= 0.02 && (!tile || tile.userData.state === "gone")) {
+  const supportTiles = tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state }));
+  const hasSupport = hasSafeSupport(character.position.x, character.position.z, grid, supportTiles);
+  if (!state.falling && state.jumpHeight <= 0.02 && !hasSupport) {
     state.falling = true;
     state.verticalVelocity = -1.2;
     statusValue.textContent = "WHOOPS!";
@@ -407,8 +407,8 @@ function updatePlayer(dt) {
 }
 
 function updateCamera(dt) {
-  const distance = window.matchMedia("(max-width: 700px)").matches ? 8.8 : 9.8;
-  const height = window.matchMedia("(max-width: 700px)").matches ? 5.8 : 5.3;
+  const distance = window.matchMedia("(max-width: 700px)").matches ? 9.6 : 10.2;
+  const height = window.matchMedia("(max-width: 700px)").matches ? 7.0 : 6.6;
   cameraDesired.set(
     character.position.x - Math.sin(state.cameraYaw) * distance,
     character.position.y + height,
