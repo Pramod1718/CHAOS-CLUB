@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import "./style.css";
 import { createToyCharacter, animateToyCharacter } from "./game/character.js";
+import { createAudioSystem } from "./game/audio.js";
 import {
   GAME_DURATION,
   WAVE_INTERVAL,
@@ -23,6 +24,9 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
 const pauseButton = document.querySelector("#pause-button");
+const soundButton = document.querySelector("#sound-button");
+const audio = createAudioSystem();
+let lastTileDropSoundAt = -Infinity;
 const pauseOverlay = document.querySelector("#pause-overlay");
 const resumeButton = document.querySelector("#resume-button");
 const restartButton = document.querySelector("#restart-button");
@@ -347,6 +351,7 @@ function spawnHazard() {
   ring.castShadow = true;
   scene.add(mesh, ring);
   hazards.push({ mesh, ring, axis, speed });
+  audio.play("hazard");
 }
 
 function updateHazards(dt) {
@@ -369,6 +374,7 @@ function updateHazards(dt) {
       hazard.mesh.material.dispose();
       hazards.splice(i, 1);
       state.hazardsDodged += 1;
+      audio.play("dodge");
       waveValue.textContent = String(state.hazardsDodged).padStart(2, "0");
       continue;
     }
@@ -384,6 +390,7 @@ function startWave() {
   waveValue.textContent = String(state.wave).padStart(2, "0");
   const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(Math.random() * 2));
   for (const id of ids) setTileState(tiles[id], "warning");
+  audio.play("warning");
   statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
 }
 
@@ -395,7 +402,13 @@ function updateTiles(now) {
       tile.material.emissiveIntensity = pulse;
       const scale = 1 + Math.sin(now * 0.035) * 0.025;
       tile.scale.set(scale, 1, scale);
-      if (now >= tile.userData.warningAt) setTileState(tile, "gone", now);
+      if (now >= tile.userData.warningAt) {
+        setTileState(tile, "gone", now);
+        if (now - lastTileDropSoundAt > 120) {
+          audio.play("drop");
+          lastTileDropSoundAt = now;
+        }
+      }
     } else if (tileState === "gone" && now >= tile.userData.recoverAt) {
       setTileState(tile, "safe", now);
     }
@@ -414,6 +427,7 @@ function resetArena() {
   clearHazards();
   for (const tile of tiles) setTileState(tile, "safe");
   state.elapsed = 0;
+  lastTileDropSoundAt = -Infinity;
   state.nextWaveAt = WAVE_INTERVAL;
   state.nextHazardAt = 950;
   state.hazardsDodged = 0;
@@ -463,6 +477,8 @@ function startGame() {
   state.paused = false;
   resetArena();
   state.running = true;
+  audio.unlock();
+  audio.startMusic();
   pauseButton.hidden = false;
   state.finished = false;
   hideOverlay();
@@ -472,6 +488,8 @@ function finishGame(won) {
   if (state.finished) return;
   state.finished = true;
   state.running = false;
+  audio.play(won ? "win" : "lose");
+  audio.stopMusic();
   state.paused = false;
   pauseOverlay.hidden = true;
   pauseButton.hidden = true;
@@ -491,6 +509,7 @@ function finishGame(won) {
 function pauseGame() {
   if (!state.running || state.finished || state.paused) return;
   state.paused = true;
+  audio.pause();
   state.velocityX = 0;
   state.velocityZ = 0;
   state.move = { x: 0, y: 0 };
@@ -503,6 +522,7 @@ function pauseGame() {
 function resumeGame() {
   if (!state.running || !state.paused) return;
   state.paused = false;
+  audio.resume();
   pauseOverlay.hidden = true;
   pauseButton.textContent = "PAUSE";
   statusValue.textContent = state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!";
@@ -526,6 +546,7 @@ function quitToMenu() {
   state.running = false;
   state.paused = false;
   state.finished = false;
+  audio.stopMusic();
   pauseOverlay.hidden = true;
   resetArena();
   showOverlay("BACK TO THE CLUB", "READY FOR<br /><span>ANOTHER?</span>", "Choose a mini-game and character, then jump back in.", "LET'S PLAY");
@@ -570,6 +591,7 @@ window.addEventListener("keyup", (event) => {
 function jump() {
   if (!state.running || state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
+  audio.play("jump");
   statusValue.textContent = "NICE HOP!";
 }
 
@@ -588,6 +610,7 @@ function dash() {
   state.velocityZ = direction.y * 10;
   state.dashUntil = elapsedTime + 220;
   state.dashReadyAt = elapsedTime + 1250;
+  audio.play("dash");
   statusValue.textContent = "DASH!";
 }
 
@@ -750,6 +773,12 @@ pauseButton.addEventListener("click", togglePause);
 resumeButton.addEventListener("click", resumeGame);
 restartButton.addEventListener("click", restartGame);
 quitButton.addEventListener("click", quitToMenu);
+soundButton.addEventListener("click", () => {
+  const muted = audio.toggle();
+  soundButton.textContent = muted ? "SOUND OFF" : "SOUND ON";
+  soundButton.setAttribute("aria-pressed", String(!muted));
+  soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+});
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 characterButtons.forEach((button, index) => {
@@ -809,5 +838,6 @@ applyCharacter();
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
   renderer.setAnimationLoop(null);
+  audio.dispose();
   renderer.dispose();
 });
