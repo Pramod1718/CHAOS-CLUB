@@ -1,5 +1,6 @@
-import Phaser from "phaser";
+import * as THREE from "three";
 import "./style.css";
+import { createToyCharacter, animateToyCharacter } from "./game/character.js";
 import {
   GAME_DURATION,
   WAVE_INTERVAL,
@@ -11,390 +12,517 @@ import {
   chooseWaveTiles
 } from "./game/rules.js";
 
-const COLORS = {
-  ink: 0x101426,
-  panel: 0x1a2541,
-  safe: 0x354b70,
-  safeEdge: 0x6680ae,
-  warning: 0xffbd59,
-  gone: 0x101426,
-  lime: 0xc6ff62,
-  white: "#f7f8ff",
-  muted: "#9ba8c8",
-  coral: 0xff8b59
+const container = document.querySelector("#game-container");
+const timeValue = document.querySelector("#time-value");
+const waveValue = document.querySelector("#wave-value");
+const statusValue = document.querySelector("#status-value");
+const overlay = document.querySelector("#screen-overlay");
+const dialogKicker = document.querySelector("#dialog-kicker");
+const dialogTitle = document.querySelector("#dialog-title");
+const dialogCopy = document.querySelector("#dialog-copy");
+const playButton = document.querySelector("#play-button");
+const joystick = document.querySelector("#joystick");
+const joystickKnob = document.querySelector("#joystick-knob");
+const jumpButton = document.querySelector("#jump-button");
+const dashButton = document.querySelector("#dash-button");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8bdcf2);
+scene.fog = new THREE.Fog(0x8bdcf2, 24, 58);
+
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+camera.position.set(0, 7.2, 10.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe8fbff, 0x7184a0, 2.1));
+const sun = new THREE.DirectionalLight(0xfff5dc, 3.1);
+sun.position.set(-7, 13, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -15;
+sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15;
+sun.shadow.camera.bottom = -15;
+sun.shadow.bias = -0.00025;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xffffff, 0.8);
+fill.position.set(7, 5, -8);
+scene.add(fill);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(180, 180),
+  new THREE.MeshStandardMaterial({ color: 0x7dc9b3, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -5.5;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const grid = {
+  columns: 7,
+  rows: 7,
+  tileSize: 1.78,
+  gap: 0.14
+};
+grid.stride = grid.tileSize + grid.gap;
+grid.width = grid.columns * grid.tileSize + (grid.columns - 1) * grid.gap;
+grid.minX = -grid.width / 2;
+grid.minZ = -grid.width / 2;
+grid.maxX = grid.minX + grid.width;
+grid.maxZ = grid.minZ + grid.width;
+
+const platform = new THREE.Mesh(
+  new THREE.BoxGeometry(grid.width + 1.2, 0.5, grid.width + 1.2),
+  new THREE.MeshStandardMaterial({ color: 0x344c70, roughness: 0.84 })
+);
+platform.position.set(0, -0.38, 0);
+platform.castShadow = true;
+platform.receiveShadow = true;
+scene.add(platform);
+
+const tiles = [];
+const tileGeometry = new THREE.BoxGeometry(grid.tileSize, 0.24, grid.tileSize);
+const tileMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0x5c84c9, roughness: 0.58, metalness: 0.04 }),
+  new THREE.MeshStandardMaterial({ color: 0x72a3d8, roughness: 0.58, metalness: 0.04 }),
+  new THREE.MeshStandardMaterial({ color: 0x66b8b0, roughness: 0.58, metalness: 0.04 })
+];
+const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0x304e7a, roughness: 0.8 });
+
+for (let row = 0; row < grid.rows; row += 1) {
+  for (let column = 0; column < grid.columns; column += 1) {
+    const id = row * grid.columns + column;
+    const tile = new THREE.Mesh(tileGeometry, tileMaterials[(row + column) % tileMaterials.length].clone());
+    tile.position.set(
+      grid.minX + column * grid.stride + grid.tileSize / 2,
+      0,
+      grid.minZ + row * grid.stride + grid.tileSize / 2
+    );
+    tile.castShadow = true;
+    tile.receiveShadow = true;
+    tile.userData = { id, state: "safe", warningAt: 0, recoverAt: 0 };
+    scene.add(tile);
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(grid.tileSize + 0.05, 0.08, grid.tileSize + 0.05),
+      edgeMaterial
+    );
+    trim.position.set(tile.position.x, -0.15, tile.position.z);
+    scene.add(trim);
+    tile.userData.trim = trim;
+    tiles.push(tile);
+  }
+}
+
+function addCloud(x, y, z, scale) {
+  const cloud = new THREE.Group();
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf4fdff, roughness: 1 });
+  for (let i = 0; i < 4; i += 1) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), cloudMat);
+    puff.position.set((i - 1.5) * 0.72, (i % 2) * 0.18, Math.sin(i * 2) * 0.12);
+    puff.scale.set(1.15, 0.68, 0.72);
+    cloud.add(puff);
+  }
+  cloud.position.set(x, y, z);
+  cloud.scale.setScalar(scale);
+  scene.add(cloud);
+  return cloud;
+}
+
+const clouds = [
+  addCloud(-11, 4.5, -8, 1.35),
+  addCloud(10, 5.5, -11, 1.1),
+  addCloud(12, 3.6, 7, 0.9),
+  addCloud(-12, 6.2, 8, 0.8)
+];
+
+const decorGroup = new THREE.Group();
+scene.add(decorGroup);
+for (let i = 0; i < 9; i += 1) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.38 + (i % 3) * 0.08, 0.045, 8, 24),
+    new THREE.MeshStandardMaterial({ color: [0xffcf67, 0xff8d76, 0x9b91ef][i % 3], roughness: 0.45 })
+  );
+  const angle = (i / 9) * Math.PI * 2;
+  ring.position.set(Math.cos(angle) * 10.5, 2 + (i % 3) * 0.85, Math.sin(angle) * 10.5);
+  ring.rotation.set(Math.PI / 2.8, angle, 0);
+  decorGroup.add(ring);
+}
+
+const character = createToyCharacter(THREE);
+scene.add(character);
+
+const state = {
+  running: false,
+  finished: false,
+  elapsed: 0,
+  nextWaveAt: WAVE_INTERVAL,
+  wave: 0,
+  cameraYaw: 0,
+  move: { x: 0, y: 0 },
+  velocityX: 0,
+  velocityZ: 0,
+  verticalVelocity: 0,
+  jumpHeight: 0,
+  dashUntil: 0,
+  dashReadyAt: 0,
+  falling: false,
+  pointerDown: false,
+  lastPointerX: 0,
+  lastPointerY: 0,
+  bestTime: 0
 };
 
-class DontFallScene extends Phaser.Scene {
-  constructor() {
-    super("DontFall");
-    this.columns = 7;
-    this.rows = 5;
-    this.tiles = [];
-    this.elapsed = 0;
-    this.nextWaveAt = WAVE_INTERVAL;
-    this.remaining = GAME_DURATION;
-    this.running = false;
-    this.finished = false;
-    this.moveInput = { x: 0, y: 0 };
-    this.dashReadyAt = 0;
-    this.lastDashAt = 0;
-    this.bestTime = 0;
+const clock = new THREE.Clock();
+const cameraTarget = new THREE.Vector3(0, 1.2, 0);
+const cameraDesired = new THREE.Vector3();
+let elapsedTime = 0;
+
+function setTileState(tile, nextState, now = elapsedTime) {
+  tile.userData.state = nextState;
+  const material = tile.material;
+  if (nextState === "safe") {
+    material.color.setHex([0x5c84c9, 0x72a3d8, 0x66b8b0][tile.userData.id % 3]);
+    material.emissive.setHex(0x000000);
+    material.emissiveIntensity = 0;
+    material.transparent = false;
+    material.opacity = 1;
+    tile.scale.set(1, 1, 1);
+    tile.visible = true;
+    tile.userData.trim.visible = true;
+  } else if (nextState === "warning") {
+    material.color.setHex(0xffbd58);
+    material.emissive.setHex(0xff7a24);
+    material.emissiveIntensity = 0.8;
+    tile.visible = true;
+    tile.userData.trim.visible = true;
+    tile.userData.warningAt = now + WARNING_DURATION;
+  } else {
+    tile.visible = false;
+    tile.userData.trim.visible = false;
+    tile.userData.recoverAt = now + TILE_RECOVERY;
   }
+}
 
-  create() {
-    this.background = this.add.rectangle(0, 0, 1, 1, COLORS.ink).setOrigin(0);
-    this.title = this.add.text(0, 0, "DON'T FALL!", {
-      fontFamily: "Arial, sans-serif", fontSize: "28px", fontStyle: "bold",
-      color: COLORS.white, letterSpacing: 2
-    }).setOrigin(0.5);
-    this.subtitle = this.add.text(0, 0, "THE FLOOR WON'T WAIT FOR YOU", {
-      fontFamily: "Arial, sans-serif", fontSize: "10px", fontStyle: "bold",
-      color: "#9ba8c8", letterSpacing: 2
-    }).setOrigin(0.5);
-    this.timerText = this.add.text(0, 0, "45", {
-      fontFamily: "Arial, sans-serif", fontSize: "24px", fontStyle: "bold",
-      color: "#c6ff62"
-    }).setOrigin(0.5);
-    this.timerLabel = this.add.text(0, 0, "SECONDS LEFT", {
-      fontFamily: "Arial, sans-serif", fontSize: "9px", fontStyle: "bold",
-      color: COLORS.muted, letterSpacing: 1
-    }).setOrigin(0.5);
-    this.statusText = this.add.text(0, 0, "READY?", {
-      fontFamily: "Arial, sans-serif", fontSize: "13px", fontStyle: "bold",
-      color: "#ffcf76", letterSpacing: 2
-    }).setOrigin(0.5);
-    this.hintText = this.add.text(0, 0, "MOVE TO SAFE TILES WHEN THEY FLASH", {
-      fontFamily: "Arial, sans-serif", fontSize: "10px", fontStyle: "bold",
-      color: "#aeb9d4", letterSpacing: 1
-    }).setOrigin(0.5);
+function startWave() {
+  state.wave += 1;
+  waveValue.textContent = String(state.wave).padStart(2, "0");
+  const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(Math.random() * 2));
+  for (const id of ids) setTileState(tiles[id], "warning");
+  statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
+}
 
-    this.tiles = [];
-    for (let i = 0; i < this.columns * this.rows; i += 1) {
-      const tile = this.add.rectangle(0, 0, 10, 10, COLORS.safe)
-        .setStrokeStyle(2, COLORS.safeEdge)
-        .setInteractive();
-      tile.id = i;
-      tile.state = "safe";
-      tile.setDepth(1);
-      tile.on("pointerdown", () => {
-        if (!this.running) this.startRound();
-      });
-      this.tiles.push(tile);
-    }
-
-    this.player = this.add.circle(0, 0, 15, COLORS.lime)
-      .setStrokeStyle(4, 0xffffff, 0.9)
-      .setDepth(4);
-    this.physics.add.existing(this.player);
-    this.player.body.setCircle(15);
-    this.player.body.setCollideWorldBounds(true);
-    this.player.body.setDamping(true);
-    this.player.body.setDrag(950, 950);
-    this.player.body.setMaxVelocity(280, 280);
-
-    this.playerGlow = this.add.circle(0, 0, 24, COLORS.lime, 0.12).setDepth(3);
-    this.overlay = this.add.rectangle(0, 0, 10, 10, COLORS.ink, 0.82).setDepth(8);
-    this.panel = this.add.rectangle(0, 0, 300, 190, COLORS.panel, 1)
-      .setStrokeStyle(1, 0x526386).setDepth(9);
-    this.panelTitle = this.add.text(0, 0, "READY TO CAUSE CHAOS?", {
-      fontFamily: "Arial, sans-serif", fontSize: "20px", fontStyle: "bold",
-      color: COLORS.white, align: "center", wordWrap: { width: 270 }
-    }).setOrigin(0.5).setDepth(10);
-    this.panelBody = this.add.text(0, 0,
-      "Keep moving. Flashing tiles are about to vanish. Stay on the floor for 45 seconds.",
-      { fontFamily: "Arial, sans-serif", fontSize: "13px", color: COLORS.muted,
-        align: "center", wordWrap: { width: 250 }, lineSpacing: 5 }
-    ).setOrigin(0.5).setDepth(10);
-    this.startButton = this.add.rectangle(0, 0, 190, 48, COLORS.lime)
-      .setDepth(10).setInteractive({ useHandCursor: true });
-    this.startButtonText = this.add.text(0, 0, "START GAME", {
-      fontFamily: "Arial, sans-serif", fontSize: "13px", fontStyle: "bold",
-      color: "#18202f", letterSpacing: 1
-    }).setOrigin(0.5).setDepth(11);
-    this.startButton.on("pointerdown", () => this.startRound());
-
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys("W,A,S,D,SPACE,ENTER");
-    this.input.keyboard.on("keydown-ENTER", () => {
-      if (!this.running) this.startRound();
-    });
-    this.input.keyboard.on("keydown-SPACE", () => this.dash());
-
-    this.scale.on("resize", this.layout, this);
-    this.layout({ width: this.scale.width, height: this.scale.height });
-    this.showIntro();
-    this.bindTouchControls();
-    this.events.once("shutdown", () => this.unbindTouchControls());
-  }
-
-  bindTouchControls() {
-    this.joystick = document.querySelector("#joystick");
-    this.knob = document.querySelector("#joystick-knob");
-    this.dashButton = document.querySelector("#dash-button");
-    if (this.joystick) {
-      this.onJoyStart = (event) => {
-        event.preventDefault();
-        this.joyPointer = event.pointerId;
-        this.updateJoystick(event);
-        this.joystick.setPointerCapture?.(event.pointerId);
-      };
-      this.onJoyMove = (event) => {
-        if (event.pointerId === this.joyPointer) {
-          event.preventDefault();
-          this.updateJoystick(event);
-        }
-      };
-      this.onJoyEnd = (event) => {
-        if (event.pointerId === this.joyPointer) this.resetJoystick();
-      };
-      this.joystick.addEventListener("pointerdown", this.onJoyStart);
-      window.addEventListener("pointermove", this.onJoyMove, { passive: false });
-      window.addEventListener("pointerup", this.onJoyEnd);
-      window.addEventListener("pointercancel", this.onJoyEnd);
-    }
-    if (this.dashButton) {
-      this.onDash = (event) => { event.preventDefault(); this.dash(); };
-      this.dashButton.addEventListener("pointerdown", this.onDash);
+function updateTiles(now) {
+  for (const tile of tiles) {
+    const tileState = tile.userData.state;
+    if (tileState === "warning") {
+      const pulse = 0.88 + Math.sin(now * 0.025 + tile.userData.id) * 0.13;
+      tile.material.emissiveIntensity = pulse;
+      const scale = 1 + Math.sin(now * 0.035) * 0.025;
+      tile.scale.set(scale, 1, scale);
+      if (now >= tile.userData.warningAt) setTileState(tile, "gone", now);
+    } else if (tileState === "gone" && now >= tile.userData.recoverAt) {
+      setTileState(tile, "safe", now);
     }
   }
+}
 
-  unbindTouchControls() {
-    this.joystick?.removeEventListener("pointerdown", this.onJoyStart);
-    window.removeEventListener("pointermove", this.onJoyMove);
-    window.removeEventListener("pointerup", this.onJoyEnd);
-    window.removeEventListener("pointercancel", this.onJoyEnd);
-    this.dashButton?.removeEventListener("pointerdown", this.onDash);
+function resetArena() {
+  for (const tile of tiles) setTileState(tile, "safe");
+  state.elapsed = 0;
+  state.nextWaveAt = WAVE_INTERVAL;
+  state.wave = 0;
+  state.velocityX = 0;
+  state.velocityZ = 0;
+  state.verticalVelocity = 0;
+  state.jumpHeight = 0;
+  state.falling = false;
+  state.dashUntil = 0;
+  state.dashReadyAt = 0;
+  state.cameraYaw = 0;
+  state.move = { x: 0, y: 0 };
+  character.position.set(0, 0, 0);
+  character.rotation.set(0, 0, 0);
+  character.visible = true;
+  waveValue.textContent = "01";
+  timeValue.textContent = String(GAME_DURATION);
+  statusValue.textContent = "GO FIND YOUR FEET";
+  resetJoystick();
+}
+
+function showOverlay(kicker, title, copy, buttonText) {
+  dialogKicker.textContent = kicker;
+  dialogTitle.innerHTML = title;
+  dialogCopy.textContent = copy;
+  playButton.innerHTML = buttonText + ' <span aria-hidden="true">→</span>';
+  overlay.classList.remove("is-hidden");
+}
+
+function hideOverlay() {
+  overlay.classList.add("is-hidden");
+}
+
+function startGame() {
+  if (state.running) return;
+  resetArena();
+  state.running = true;
+  state.finished = false;
+  hideOverlay();
+}
+
+function finishGame(won) {
+  if (state.finished) return;
+  state.finished = true;
+  state.running = false;
+  state.velocityX = 0;
+  state.velocityZ = 0;
+  const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
+  state.bestTime = Math.max(state.bestTime, survived);
+  statusValue.textContent = won ? "ARENA CHAMPION!" : "DOWN YOU GO!";
+  showOverlay(
+    won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
+    won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
+    won ? "45 seconds survived. The whole arena is cheering for you." : "You stayed in for " + survived + " seconds. Take another run at the tiles.",
+    "PLAY AGAIN"
+  );
+}
+
+function getKeyboardInput() {
+  const keys = keyState;
+  const x = (keys.right || keys.d ? 1 : 0) - (keys.left || keys.a ? 1 : 0);
+  const y = (keys.down || keys.s ? 1 : 0) - (keys.up || keys.w ? 1 : 0);
+  return normalizeVector(x || state.move.x, y || state.move.y);
+}
+
+const keyState = { w: false, a: false, s: false, d: false, up: false, down: false, left: false, right: false };
+const keyMap = {
+  KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d",
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right"
+};
+
+window.addEventListener("keydown", (event) => {
+  const key = keyMap[event.code];
+  if (key) {
+    keyState[key] = true;
+    event.preventDefault();
+  }
+  if (event.code === "Space") {
+    event.preventDefault();
+    jump();
+  }
+  if (event.code === "ShiftLeft" || event.code === "ShiftRight") dash();
+  if (event.code === "Enter" && !state.running) startGame();
+});
+
+window.addEventListener("keyup", (event) => {
+  const key = keyMap[event.code];
+  if (key) keyState[key] = false;
+});
+
+function jump() {
+  if (!state.running || state.falling || state.jumpHeight > 0.04) return;
+  state.verticalVelocity = 7.6;
+  statusValue.textContent = "NICE HOP!";
+}
+
+function dash() {
+  if (!state.running || elapsedTime < state.dashReadyAt) return;
+  const input = getKeyboardInput();
+  if (!input.x && !input.y) return;
+  const forwardX = Math.sin(state.cameraYaw);
+  const forwardZ = -Math.cos(state.cameraYaw);
+  const rightX = Math.cos(state.cameraYaw);
+  const rightZ = Math.sin(state.cameraYaw);
+  const dx = rightX * input.x + forwardX * -input.y;
+  const dz = rightZ * input.x + forwardZ * -input.y;
+  const direction = normalizeVector(dx, dz);
+  state.velocityX = direction.x * 10;
+  state.velocityZ = direction.y * 10;
+  state.dashUntil = elapsedTime + 220;
+  state.dashReadyAt = elapsedTime + 1250;
+  statusValue.textContent = "DASH!";
+}
+
+function updatePlayer(dt) {
+  const input = getKeyboardInput();
+  const forwardX = Math.sin(state.cameraYaw);
+  const forwardZ = -Math.cos(state.cameraYaw);
+  const rightX = Math.cos(state.cameraYaw);
+  const rightZ = Math.sin(state.cameraYaw);
+  const moveX = rightX * input.x + forwardX * -input.y;
+  const moveZ = rightZ * input.x + forwardZ * -input.y;
+  const direction = normalizeVector(moveX, moveZ);
+  const speed = elapsedTime < state.dashUntil ? 10 : 5.2;
+  const targetX = direction.x * speed;
+  const targetZ = direction.y * speed;
+  const smooth = 1 - Math.exp(-13 * dt);
+  state.velocityX += (targetX - state.velocityX) * smooth;
+  state.velocityZ += (targetZ - state.velocityZ) * smooth;
+
+  character.position.x += state.velocityX * dt;
+  character.position.z += state.velocityZ * dt;
+  const limit = grid.width / 2 - 0.72;
+  character.position.x = clamp(character.position.x, -limit, limit);
+  character.position.z = clamp(character.position.z, -limit, limit);
+
+  if (direction.x || direction.y) {
+    character.rotation.y = Math.atan2(direction.x, direction.y);
   }
 
-  updateJoystick(event) {
-    const rect = this.joystick.getBoundingClientRect();
-    const radius = rect.width * 0.34;
+  if (!state.falling) {
+    state.verticalVelocity -= 19 * dt;
+    state.jumpHeight += state.verticalVelocity * dt;
+    if (state.jumpHeight < 0) {
+      state.jumpHeight = 0;
+      state.verticalVelocity = 0;
+    }
+  } else {
+    state.verticalVelocity -= 18 * dt;
+    state.jumpHeight += state.verticalVelocity * dt;
+  }
+
+  const tileId = tileIndexAt(character.position.x, character.position.z, grid);
+  const tile = tileId >= 0 ? tiles[tileId] : null;
+  if (!state.falling && state.jumpHeight <= 0.02 && (!tile || tile.userData.state === "gone")) {
+    state.falling = true;
+    state.verticalVelocity = -1.2;
+    statusValue.textContent = "WHOOPS!";
+  }
+  character.position.y = state.jumpHeight;
+  if (state.falling && character.position.y < -2.3) finishGame(false);
+
+  animateToyCharacter(character, {
+    moveAmount: Math.min(1, Math.hypot(direction.x, direction.y)),
+    jumpHeight: state.jumpHeight,
+    falling: state.falling
+  }, elapsedTime * 0.001);
+}
+
+function updateCamera(dt) {
+  const distance = window.matchMedia("(max-width: 700px)").matches ? 8.8 : 9.8;
+  const height = window.matchMedia("(max-width: 700px)").matches ? 5.8 : 5.3;
+  cameraDesired.set(
+    character.position.x - Math.sin(state.cameraYaw) * distance,
+    character.position.y + height,
+    character.position.z - Math.cos(state.cameraYaw) * distance
+  );
+  camera.position.lerp(cameraDesired, 1 - Math.exp(-5.5 * dt));
+  cameraTarget.set(character.position.x, character.position.y + 1.05, character.position.z);
+  camera.lookAt(cameraTarget);
+}
+
+function updateGame(dt) {
+  elapsedTime += dt * 1000;
+  if (!state.running) return;
+  state.elapsed += dt * 1000;
+  const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
+  timeValue.textContent = String(Math.ceil(remaining));
+  updateTiles(elapsedTime);
+  if (state.elapsed >= state.nextWaveAt) {
+    startWave();
+    state.nextWaveAt += WAVE_INTERVAL;
+  }
+  updatePlayer(dt);
+  if (remaining <= 0 && !state.falling) finishGame(true);
+}
+
+function resize() {
+  const width = Math.max(1, container.clientWidth);
+  const height = Math.max(1, container.clientHeight);
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.fov = width < 600 ? 54 : 48;
+  camera.updateProjectionMatrix();
+}
+const resizeObserver = new ResizeObserver(resize);
+resizeObserver.observe(container);
+resize();
+
+function bindJoystick() {
+  let pointerId = null;
+  const update = (event) => {
+    const rect = joystick.getBoundingClientRect();
+    const radius = rect.width * 0.32;
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
     const length = Math.hypot(dx, dy) || 1;
     const scale = Math.min(1, radius / length);
     const x = dx * scale;
     const y = dy * scale;
-    this.moveInput = normalizeVector(x, y);
-    this.knob.style.transform = `translate(${x}px, ${y}px)`;
-  }
-
-  resetJoystick() {
-    this.joyPointer = null;
-    this.moveInput = { x: 0, y: 0 };
-    if (this.knob) this.knob.style.transform = "translate(0, 0)";
-  }
-
-  layout(size) {
-    const width = Math.max(320, size.width);
-    const height = Math.max(420, size.height);
-    this.background.setSize(width, height);
-    this.title.setPosition(width / 2, 34);
-    this.subtitle.setPosition(width / 2, 60);
-    this.timerText.setPosition(width - 54, 34);
-    this.timerLabel.setPosition(width - 54, 54);
-    this.statusText.setPosition(82, 34);
-    this.hintText.setPosition(width / 2, height - (this.isTouchLayout() ? 128 : 34));
-
-    const marginX = width < 560 ? 16 : 42;
-    const top = height < 560 ? 82 : 100;
-    const bottom = height - (this.isTouchLayout() ? 150 : 62);
-    const arenaWidth = Math.max(250, width - marginX * 2);
-    const arenaHeight = Math.max(180, bottom - top);
-    const tileGap = width < 560 ? 6 : 10;
-    const tileWidth = (arenaWidth - tileGap * (this.columns - 1)) / this.columns;
-    const tileHeight = (arenaHeight - tileGap * (this.rows - 1)) / this.rows;
-    const cellSize = Math.min(tileWidth, tileHeight);
-    const gridWidth = cellSize * this.columns + tileGap * (this.columns - 1);
-    const gridHeight = cellSize * this.rows + tileGap * (this.rows - 1);
-    this.arena = {
-      x: (width - gridWidth) / 2,
-      y: top + Math.max(0, (arenaHeight - gridHeight) / 2),
-      width: gridWidth,
-      height: gridHeight
-    };
-    this.tileSize = cellSize;
-    this.tileGap = tileGap;
-    this.physics.world.setBounds(this.arena.x, this.arena.y, this.arena.width, this.arena.height);
-    this.tiles.forEach((tile, index) => {
-      const col = index % this.columns;
-      const row = Math.floor(index / this.columns);
-      tile.setPosition(this.arena.x + col * (cellSize + tileGap) + cellSize / 2,
-        this.arena.y + row * (cellSize + tileGap) + cellSize / 2);
-      tile.setSize(cellSize, cellSize);
-      tile.setDisplaySize(cellSize, cellSize);
-    });
-    this.overlay.setPosition(width / 2, height / 2).setSize(width, height);
-    this.panel.setPosition(width / 2, height / 2 - 4);
-    this.panelTitle.setPosition(width / 2, height / 2 - 55);
-    this.panelBody.setPosition(width / 2, height / 2 + 2);
-    this.startButton.setPosition(width / 2, height / 2 + 72);
-    this.startButtonText.setPosition(width / 2, height / 2 + 72);
-    if (!this.running && this.player) this.placePlayerAtStart();
-  }
-
-  isTouchLayout() {
-    return window.matchMedia("(pointer: coarse), (max-width: 760px)").matches;
-  }
-
-  placePlayerAtStart() {
-    const centerX = this.arena.x + this.arena.width / 2;
-    const centerY = this.arena.y + this.arena.height / 2;
-    this.player.setPosition(centerX, centerY);
-    this.player.body.reset(centerX, centerY);
-    this.playerGlow.setPosition(centerX, centerY);
-  }
-
-  showIntro() {
-    this.overlay.setVisible(true);
-    this.panel.setVisible(true);
-    this.panelTitle.setText("READY TO CAUSE CHAOS?");
-    this.panelBody.setText("Keep moving. Flashing tiles are about to vanish. Stay on the floor for 45 seconds.");
-    this.startButton.setVisible(true);
-    this.startButtonText.setVisible(true);
-    this.statusText.setText("READY?");
-  }
-
-  startRound() {
-    if (this.running) return;
-    this.elapsed = 0;
-    this.remaining = GAME_DURATION;
-    this.nextWaveAt = WAVE_INTERVAL;
-    this.dashReadyAt = 0;
-    this.finished = false;
-    this.running = true;
-    this.resetJoystick();
-    this.tiles.forEach((tile) => this.setTileState(tile, "safe"));
-    this.placePlayerAtStart();
-    this.overlay.setVisible(false);
-    this.panel.setVisible(false);
-    this.startButton.setVisible(false);
-    this.startButtonText.setVisible(false);
-    this.statusText.setText("GO!");
-    this.timerText.setText(String(GAME_DURATION));
-  }
-
-  setTileState(tile, state) {
-    tile.state = state;
-    if (state === "safe") {
-      tile.setFillStyle(COLORS.safe, 1).setStrokeStyle(2, COLORS.safeEdge, 1).setAlpha(1);
-    } else if (state === "warning") {
-      tile.setFillStyle(COLORS.warning, 1).setStrokeStyle(3, 0xffe3a3, 1).setAlpha(1);
-    } else {
-      tile.setFillStyle(COLORS.gone, 1).setStrokeStyle(1, 0x26304b, 0.5).setAlpha(0.22);
-    }
-  }
-
-  startWave() {
-    const count = Phaser.Math.Between(3, 5);
-    const ids = chooseWaveTiles(this.tiles, count);
-    ids.forEach((id) => {
-      const tile = this.tiles[id];
-      this.setTileState(tile, "warning");
-      this.tweens.add({
-        targets: tile, alpha: { from: 1, to: 0.48 },
-        duration: 160, yoyo: true, repeat: 2
-      });
-      this.time.delayedCall(WARNING_DURATION, () => {
-        if (!this.running || tile.state !== "warning") return;
-        const playerTile = tileIndexAt(this.player.x, this.player.y, this.arena, this.columns, this.rows);
-        if (playerTile === tile.id) {
-          this.endRound(false);
-          return;
-        }
-        this.setTileState(tile, "gone");
-        this.time.delayedCall(TILE_RECOVERY, () => {
-          if (tile.state === "gone") this.setTileState(tile, "safe");
-        });
-      });
-    });
-    this.statusText.setText("MOVE!");
-  }
-
-  dash() {
-    if (!this.running || this.time.now < this.dashReadyAt) return;
-    const current = this.getMovementInput();
-    if (current.x === 0 && current.y === 0) return;
-    this.player.body.setVelocity(current.x * 520, current.y * 520);
-    this.dashReadyAt = this.time.now + 1250;
-    this.lastDashAt = this.time.now;
-    this.cameras.main.shake(90, 0.002);
-    this.time.delayedCall(180, () => {
-      if (this.player?.body) this.player.body.setMaxVelocity(280, 280);
-    });
-  }
-
-  getMovementInput() {
-    const keyboardX = (this.cursors.right.isDown || this.keys.D.isDown ? 1 : 0) -
-      (this.cursors.left.isDown || this.keys.A.isDown ? 1 : 0);
-    const keyboardY = (this.cursors.down.isDown || this.keys.S.isDown ? 1 : 0) -
-      (this.cursors.up.isDown || this.keys.W.isDown ? 1 : 0);
-    const touch = this.moveInput || { x: 0, y: 0 };
-    return normalizeVector(
-      keyboardX || touch.x,
-      keyboardY || touch.y
-    );
-  }
-
-  update(_time, delta) {
-    if (!this.running || this.finished) return;
-    const dt = Math.min(delta, 40);
-    this.elapsed += dt;
-    this.remaining = Math.max(0, GAME_DURATION - this.elapsed / 1000);
-    this.timerText.setText(String(Math.ceil(this.remaining)));
-    const movement = this.getMovementInput();
-    const speed = this.time.now < this.lastDashAt + 180 ? 520 : 205;
-    this.player.body.setVelocity(movement.x * speed, movement.y * speed);
-    this.playerGlow.setPosition(this.player.x, this.player.y);
-    this.playerGlow.setAlpha(0.1 + Math.sin(this.time.now / 140) * 0.035);
-
-    if (this.elapsed >= this.nextWaveAt) {
-      this.startWave();
-      this.nextWaveAt += WAVE_INTERVAL;
-    }
-    const onTile = tileIndexAt(this.player.x, this.player.y, this.arena, this.columns, this.rows);
-    if (onTile >= 0 && this.tiles[onTile].state === "gone") {
-      this.endRound(false);
-      return;
-    }
-    if (this.remaining <= 0) this.endRound(true);
-  }
-
-  endRound(won) {
-    if (this.finished) return;
-    this.finished = true;
-    this.running = false;
-    this.player.body.setVelocity(0, 0);
-    const survived = Math.min(GAME_DURATION, Math.floor(this.elapsed / 1000));
-    this.bestTime = Math.max(this.bestTime, survived);
-    this.overlay.setVisible(true);
-    this.panel.setVisible(true);
-    this.panelTitle.setText(won ? "YOU SURVIVED!" : "YOU FELL!");
-    this.panelBody.setText(won
-      ? "45 seconds of pure chaos. You own this arena."
-      : `You lasted ${survived} seconds. The floor got you this time. Ready for another round?`);
-    this.startButton.setVisible(true);
-    this.startButtonText.setText("PLAY AGAIN");
-    this.startButtonText.setVisible(true);
-    this.statusText.setText(won ? "CHAMPION" : "ELIMINATED");
-  }
+    state.move = normalizeVector(x, y);
+    joystickKnob.style.transform = "translate(" + x + "px, " + y + "px)";
+  };
+  const reset = () => {
+    pointerId = null;
+    state.move = { x: 0, y: 0 };
+    joystickKnob.style.transform = "translate(0, 0)";
+  };
+  joystick.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    pointerId = event.pointerId;
+    joystick.setPointerCapture(event.pointerId);
+    update(event);
+  });
+  joystick.addEventListener("pointermove", (event) => {
+    if (event.pointerId === pointerId) update(event);
+  });
+  joystick.addEventListener("pointerup", reset);
+  joystick.addEventListener("pointercancel", reset);
+  return reset;
 }
+const resetJoystick = bindJoystick();
 
-const game = new Phaser.Game({
-  type: Phaser.AUTO,
-  parent: "game-container",
-  backgroundColor: "#101426",
-  scale: {
-    mode: Phaser.Scale.RESIZE,
-    autoCenter: Phaser.Scale.CENTER_BOTH
-  },
-  physics: {
-    default: "arcade",
-    arcade: { gravity: { x: 0, y: 0 }, debug: false }
-  },
-  input: { activePointers: 3 },
-  render: { antialias: true, pixelArt: false, roundPixels: true },
-  scene: [DontFallScene]
+jumpButton.addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
+dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); dash(); });
+playButton.addEventListener("click", startGame);
+
+renderer.domElement.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse" && event.button === 0) {
+    state.pointerDown = true;
+    state.lastPointerX = event.clientX;
+    state.lastPointerY = event.clientY;
+  }
 });
+window.addEventListener("pointermove", (event) => {
+  if (!state.pointerDown) return;
+  const dx = event.clientX - state.lastPointerX;
+  state.lastPointerX = event.clientX;
+  state.lastPointerY = event.clientY;
+  state.cameraYaw -= dx * 0.004;
+});
+window.addEventListener("pointerup", () => { state.pointerDown = false; });
+window.addEventListener("pointercancel", () => { state.pointerDown = false; });
 
-if (import.meta.hot) import.meta.hot.dispose(() => game.destroy(true));
+function render() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = clock.elapsedTime;
+  updateGame(dt);
+  updateCamera(dt);
+  clouds.forEach((cloud, index) => {
+    cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
+  });
+  decorGroup.rotation.y = Math.sin(now * 0.18) * 0.08;
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(render);
+
+showOverlay(
+  "WELCOME TO THE CLUB",
+  "DON'T<br /><span>FALL!</span>",
+  "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds.",
+  "LET'S PLAY"
+);
+
+window.addEventListener("beforeunload", () => {
+  resizeObserver.disconnect();
+  renderer.setAnimationLoop(null);
+  renderer.dispose();
+});
