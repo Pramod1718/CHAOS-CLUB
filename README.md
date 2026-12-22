@@ -31,6 +31,10 @@ Choose a mode from the start screen:
 - Mobile: virtual joystick to move, JUMP and DASH touch buttons. Use the PAUSE button to pause, resume, restart the round, or return to the menu.
 - Pause: press Escape or P on desktop, or tap PAUSE on touch devices. The timer and hazards freeze until you resume.
 
+## Sound and effects
+
+The game creates its own short arcade sound effects with the Web Audio API, so no external audio files are required. Jumping, dashing, tile warnings and drops, hazards, dodges, and round results each have feedback sounds. A soft synthesized ambient tone plays during a round. Use the SOUND ON / SOUND OFF control in the HUD to mute or restore all game audio. Audio starts only after you press the play button, in line with browser audio policies, and pauses with the game.
+
 ## Checks
 
 - `npm test` runs the game-rule unit tests.
