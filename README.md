@@ -1,18 +1,31 @@
 # CHAOS CLUB
 
-Responsive browser-game prototype built with Phaser 4.3 and Vite.
+A responsive 3D browser party-game prototype built with Three.js and Vite.
 
 ## Run locally
 
-Install Node.js 22 or newer, then run `npm install` and `npm run dev`. Open the local URL printed by Vite.
+Install Node.js 22 or newer, then run:
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite.
 
 ## Don't Fall!
 
-Survive for 45 seconds while floor tiles flash warnings, disappear, and return.
+A third-person survival mini-game. Stay on the floating tile arena for 45 seconds while warning tiles disappear and return.
 
-- Desktop: WASD or arrow keys to move, Space to dash, Enter to start or restart.
-- Mobile: virtual joystick to move and DASH button to dash.
+### Controls
 
-Run `npm test` for game-rule tests and `npm run build` for a production build.
+- Desktop: WASD or arrow keys to move, Space to jump, Shift to dash.
+- Mouse: drag inside the game view to rotate the camera.
+- Mobile: virtual joystick to move, JUMP and DASH touch buttons.
 
-This is currently a single-player prototype. Online multiplayer, rooms, accounts, matchmaking, leaderboards, and persistent progression are not implemented yet.
+## Checks
+
+- `npm test` runs the game-rule unit tests.
+- `npm run build` creates the production bundle.
+
+This is currently a local single-player prototype. Online multiplayer, rooms, accounts, matchmaking, leaderboards, and persistent progression are not implemented.
