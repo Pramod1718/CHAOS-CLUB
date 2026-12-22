@@ -13,9 +13,12 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-## Don't Fall!
+## Mini-games
 
-A third-person survival mini-game. Stay on the floating tile arena for 45 seconds while warning tiles disappear and return.
+Choose a mode from the start screen:
+
+- **Don't Fall!** Stay on the floating tile arena for 45 seconds while warning tiles disappear and return.
+- **Dodge Everything!** Avoid rolling hazards that cross the arena. Jump over them and survive for 45 seconds. Hazards become more frequent as the round continues.
 
 ### Controls
 
