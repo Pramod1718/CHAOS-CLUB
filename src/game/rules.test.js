@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -45,4 +45,11 @@ test("hasSafeSupport keeps the player supported across narrow tile seams", () =>
   assert.equal(hasSafeSupport(-0.5, -0.5, grid, tiles, 0.46), true);
   tiles[0].state = "warning";
   assert.equal(hasSafeSupport(-0.5, -0.5, grid, tiles, 0.46), true);
+});
+
+
+test("isHazardCollision detects nearby hazards and lets a high jump clear them", () => {
+  assert.equal(isHazardCollision(0, 0, 0, 0.5, 0), true);
+  assert.equal(isHazardCollision(0, 0, 0, 3, 0), false);
+  assert.equal(isHazardCollision(0, 0, 1.2, 0, 0), false);
 });
