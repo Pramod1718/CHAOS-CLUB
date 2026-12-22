@@ -24,6 +24,7 @@
           <div class="hud-card timer-card"><span class="hud-label">SURVIVE</span><strong id="time-value">45</strong><span class="hud-unit">SECONDS</span></div>
           <div class="hud-card wave-card"><span class="hud-label">ROUND</span><strong id="wave-value">01</strong><span class="hud-unit" id="mode-label">DON'T FALL</span></div>
           <div class="hud-tip" id="status-value">FIND YOUR FEET</div>
+          <button class="pause-button" id="pause-button" type="button" hidden aria-label="Pause game">PAUSE</button>
         </div>
 
         <div class="screen-overlay" id="screen-overlay">
@@ -54,6 +55,20 @@
             <button id="play-button" class="play-button" type="button">LET'S PLAY <span aria-hidden="true">→</span></button>
             <div class="dialog-controls">MOVE <b>WASD</b> / <b>ARROWS</b><i></i> JUMP <b>SPACE</b><i></i> DASH <b>SHIFT</b></div>
           </div>
+        </div>
+
+        <div class="pause-overlay" id="pause-overlay" hidden>
+          <section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <div class="dialog-kicker">TAKE A BREATHER</div>
+            <h2 id="pause-title">GAME <span>PAUSED</span></h2>
+            <p>Your round is waiting. Pick up right where you left off.</p>
+            <div class="pause-actions">
+              <button class="pause-action primary" id="resume-button" type="button">RESUME</button>
+              <button class="pause-action" id="restart-button" type="button">RESTART ROUND</button>
+              <button class="pause-action quiet" id="quit-button" type="button">BACK TO MENU</button>
+            </div>
+            <small>PRESS ESC OR P TO RESUME</small>
+          </section>
         </div>
 
         <div class="mobile-controls" aria-label="Touch controls">
