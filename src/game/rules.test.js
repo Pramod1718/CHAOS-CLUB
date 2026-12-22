@@ -15,19 +15,16 @@ test("normalizeVector returns a unit vector", () => {
   assert.deepEqual(normalizeVector(0, 0), { x: 0, y: 0 });
 });
 
-test("tileIndexAt maps points to grid cells and rejects outside points", () => {
-  const bounds = { x: 10, y: 20, width: 400, height: 300 };
-  assert.equal(tileIndexAt(20, 30, bounds, 4, 3), 0);
-  assert.equal(tileIndexAt(410, 310, bounds, 4, 3), 11);
-  assert.equal(tileIndexAt(9, 30, bounds, 4, 3), -1);
+test("tileIndexAt maps real tile surfaces and rejects gaps", () => {
+  const grid = { minX: -2, minZ: -2, columns: 2, rows: 2, tileSize: 1.8, gap: 0.2, stride: 2 };
+  assert.equal(tileIndexAt(-1.5, -1.5, grid), 0);
+  assert.equal(tileIndexAt(0.5, -1.5, grid), 1);
+  assert.equal(tileIndexAt(-0.1, -1.5, grid), -1);
+  assert.equal(tileIndexAt(2.1, -1.5, grid), -1);
 });
 
 test("chooseWaveTiles only selects safe tiles", () => {
-  const tiles = [
-    { id: 0, state: "safe" },
-    { id: 1, state: "gone" },
-    { id: 2, state: "safe" }
-  ];
+  const tiles = [{ id: 0, state: "safe" }, { id: 1, state: "gone" }, { id: 2, state: "safe" }];
   const selected = chooseWaveTiles(tiles, 2, () => 0);
   assert.equal(selected.length, 2);
   assert.ok(selected.every((id) => id !== 1));
