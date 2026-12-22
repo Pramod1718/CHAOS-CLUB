@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#8bdcf2" />
     <meta name="description" content="CHAOS CLUB. Jump in, stay on the tiles, and survive the chaos." />
-    <title>CHAOS CLUB | Don't Fall!</title>
+    <title>CHAOS CLUB | Party Games</title>
   </head>
   <body>
     <main id="app">
@@ -17,12 +17,12 @@
         <div class="topbar-right"><span class="online-dot"></span><span>ARCADE PARTY</span><span class="game-number">GAME 01</span></div>
       </header>
 
-      <section class="game-shell" aria-label="Don't Fall 3D game">
+      <section class="game-shell" aria-label="CHAOS CLUB 3D party games">
         <div id="game-container"></div>
 
         <div class="hud">
           <div class="hud-card timer-card"><span class="hud-label">SURVIVE</span><strong id="time-value">45</strong><span class="hud-unit">SECONDS</span></div>
-          <div class="hud-card wave-card"><span class="hud-label">ROUND</span><strong id="wave-value">01</strong><span class="hud-unit">DON'T FALL</span></div>
+          <div class="hud-card wave-card"><span class="hud-label">ROUND</span><strong id="wave-value">01</strong><span class="hud-unit" id="mode-label">DON'T FALL</span></div>
           <div class="hud-tip" id="status-value">FIND YOUR FEET</div>
         </div>
 
@@ -30,7 +30,11 @@
           <div class="dialog">
             <div class="dialog-kicker" id="dialog-kicker">WELCOME TO THE CLUB</div>
             <h1 id="dialog-title">DON'T<br /><span>FALL!</span></h1>
-            <p id="dialog-copy">The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds.</p>
+            <p id="dialog-copy">Pick a mini-game, then jump into the chaos.</p>
+            <div class="mode-picker" role="group" aria-label="Choose a mini-game">
+              <button class="mode-option is-selected" id="mode-fall" type="button" aria-pressed="true"><strong>01</strong><span>DON'T FALL</span><small>Survive the shifting floor</small></button>
+              <button class="mode-option" id="mode-dodge" type="button" aria-pressed="false"><strong>02</strong><span>DODGE EVERYTHING</span><small>Jump over rolling hazards</small></button>
+            </div>
             <button id="play-button" class="play-button" type="button">LET'S PLAY <span aria-hidden="true">→</span></button>
             <div class="dialog-controls">MOVE <b>WASD</b> / <b>ARROWS</b><i></i> JUMP <b>SPACE</b><i></i> DASH <b>SHIFT</b></div>
           </div>
