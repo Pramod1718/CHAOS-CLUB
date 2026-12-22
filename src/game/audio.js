@@ -103,12 +103,14 @@ export function createAudioSystem() {
   function stopMusic() {
     if (!context || !musicNodes.length) return;
     const now = context.currentTime;
-    musicGain.gain.setTargetAtTime(0.0001, now, 0.12);
-    const nodes = musicNodes.filter((node) => node instanceof OscillatorNode);
+    const oldGain = musicGain;
+    const oldNodes = musicNodes.filter((node) => node instanceof OscillatorNode);
+    oldGain.gain.setTargetAtTime(0.0001, now, 0.12);
+    musicNodes = [];
+    musicGain = null;
     window.setTimeout(() => {
-      nodes.forEach((node) => { try { node.stop(); } catch {} });
-      musicNodes = [];
-      musicGain = null;
+      oldNodes.forEach((node) => { try { node.stop(); } catch {} });
+      oldGain.disconnect();
     }, 550);
   }
 
