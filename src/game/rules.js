@@ -25,6 +25,25 @@ export function tileIndexAt(x, z, grid) {
   return row * grid.columns + column;
 }
 
+// Treat the character's footprint as a small circle, not a single center point.
+ // This keeps the player supported while crossing the narrow seams between tiles.
+export function hasSafeSupport(x, z, grid, tiles, radius = 0.46) {
+  const radiusSquared = radius * radius;
+  for (const tile of tiles) {
+    if (tile.state !== "safe") continue;
+    const column = tile.id % grid.columns;
+    const row = Math.floor(tile.id / grid.columns);
+    const left = grid.minX + column * grid.stride;
+    const top = grid.minZ + row * grid.stride;
+    const closestX = clamp(x, left, left + grid.tileSize);
+    const closestZ = clamp(z, top, top + grid.tileSize);
+    const dx = x - closestX;
+    const dz = z - closestZ;
+    if (dx * dx + dz * dz <= radiusSquared) return true;
+  }
+  return false;
+}
+
 export function chooseWaveTiles(tiles, count, random = Math.random) {
   const available = tiles.filter((tile) => tile.state === "safe");
   const shuffled = [...available];
