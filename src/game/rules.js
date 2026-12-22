@@ -53,3 +53,9 @@ export function chooseWaveTiles(tiles, count, random = Math.random) {
   }
   return shuffled.slice(0, Math.min(count, shuffled.length)).map((tile) => tile.id);
 }
+
+
+export function isHazardCollision(playerX, playerZ, playerHeight, hazardX, hazardZ, hazardRadius = 0.58) {
+  if (playerHeight > 0.95) return false;
+  return Math.hypot(playerX - hazardX, playerZ - hazardZ) < 0.58 + hazardRadius;
+}
