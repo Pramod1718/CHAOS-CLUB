@@ -94,6 +94,8 @@ export function createToyCharacter(THREE) {
   shadow.position.y = 0.018;
   root.add(shadow);
 
+  // Keep the mascot compact and short without changing the movement physics.
+  root.scale.setScalar(0.78);
   root.userData.animation = { visual, arms, legs, shadow };
   return root;
 }
