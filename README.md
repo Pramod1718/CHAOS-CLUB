@@ -13,6 +13,10 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+## Character selection
+
+Choose one of three toy characters, then select a suit colour from coral, blue, purple, or lime. Your selection appears in the 3D arena and is kept for the current browser session.
+
 ## Mini-games
 
 Choose a mode from the start screen:
