@@ -15,7 +15,7 @@ Open the local URL printed by Vite.
 
 ## Character selection
 
-Choose one of three toy characters, then select a suit colour from coral, blue, purple, or lime. Your selection appears in the 3D arena and is kept for the current browser session.
+Choose one of three toy characters, then select a suit colour from coral, blue, purple, or lime. The selected toy appears on a rotating 3D showroom podium with an idle animation and character description before the match. Your selection appears in the arena and is kept for the current browser session.
 
 ## Mini-games
 
