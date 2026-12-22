@@ -9,7 +9,8 @@ import {
   clamp,
   normalizeVector,
   hasSafeSupport,
-  chooseWaveTiles
+  chooseWaveTiles,
+  isHazardCollision
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
@@ -21,6 +22,9 @@ const dialogKicker = document.querySelector("#dialog-kicker");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
+const fallModeButton = document.querySelector("#mode-fall");
+const dodgeModeButton = document.querySelector("#mode-dodge");
+const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
 const jumpButton = document.querySelector("#jump-button");
@@ -158,6 +162,10 @@ for (let i = 0; i < 9; i += 1) {
 }
 
 const character = createToyCharacter(THREE);
+const hazards = [];
+const hazardGeometry = new THREE.SphereGeometry(0.58, 20, 16);
+const hazardRingGeometry = new THREE.TorusGeometry(0.61, 0.055, 8, 24);
+const hazardRingMaterial = new THREE.MeshStandardMaterial({ color: 0xffd16a, roughness: 0.38 });
 scene.add(character);
 
 const state = {
@@ -178,7 +186,10 @@ const state = {
   pointerDown: false,
   lastPointerX: 0,
   lastPointerY: 0,
-  bestTime: 0
+  bestTime: 0,
+  mode: "fall",
+  nextHazardAt: 950,
+  hazardsDodged: 0
 };
 
 const clock = new THREE.Clock();
@@ -212,6 +223,71 @@ function setTileState(tile, nextState, now = elapsedTime) {
   }
 }
 
+function setMode(mode) {
+  if (state.running) return;
+  state.mode = mode;
+  fallModeButton.classList.toggle("is-selected", mode === "fall");
+  dodgeModeButton.classList.toggle("is-selected", mode === "dodge");
+  fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
+  dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : "DODGE<br /><span>EVERYTHING!</span>";
+  dialogCopy.textContent = mode === "fall"
+    ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
+    : "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds.";
+  playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
+}
+
+function spawnHazard() {
+  const axis = Math.random() < 0.5 ? "x" : "z";
+  const lane = (Math.floor(Math.random() * 7) - 3) * grid.stride;
+  const fromNegative = Math.random() < 0.5;
+  const start = fromNegative ? -grid.width / 2 - 1 : grid.width / 2 + 1;
+  const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
+  const material = new THREE.MeshStandardMaterial({ color: 0xff6e64, roughness: 0.42, metalness: 0.04, emissive: 0x8f211b, emissiveIntensity: 0.38 });
+  const mesh = new THREE.Mesh(hazardGeometry, material);
+  const ring = new THREE.Mesh(hazardRingGeometry, hazardRingMaterial);
+  const x = axis === "x" ? start : lane;
+  const z = axis === "z" ? start : lane;
+  mesh.position.set(x, 0.63, z);
+  ring.position.copy(mesh.position);
+  ring.rotation.x = Math.PI / 2;
+  mesh.castShadow = true;
+  ring.castShadow = true;
+  scene.add(mesh, ring);
+  hazards.push({ mesh, ring, axis, speed });
+}
+
+function updateHazards(dt) {
+  for (let i = hazards.length - 1; i >= 0; i -= 1) {
+    const hazard = hazards[i];
+    const distance = hazard.speed * dt;
+    if (hazard.axis === "x") {
+      hazard.mesh.position.x += distance;
+      hazard.ring.position.x += distance;
+    } else {
+      hazard.mesh.position.z += distance;
+      hazard.ring.position.z += distance;
+    }
+    hazard.mesh.rotation.x += dt * 2.4;
+    hazard.mesh.rotation.z += dt * 1.7;
+    hazard.ring.rotation.z += dt * 1.2;
+    if (Math.abs(hazard.mesh.position.x) > grid.width / 2 + 2 || Math.abs(hazard.mesh.position.z) > grid.width / 2 + 2) {
+      scene.remove(hazard.mesh);
+      scene.remove(hazard.ring);
+      hazard.mesh.material.dispose();
+      hazards.splice(i, 1);
+      state.hazardsDodged += 1;
+      waveValue.textContent = String(state.hazardsDodged).padStart(2, "0");
+      continue;
+    }
+    if (isHazardCollision(character.position.x, character.position.z, state.jumpHeight, hazard.mesh.position.x, hazard.mesh.position.z)) {
+      finishGame(false);
+      return;
+    }
+  }
+}
+
 function startWave() {
   state.wave += 1;
   waveValue.textContent = String(state.wave).padStart(2, "0");
@@ -235,10 +311,21 @@ function updateTiles(now) {
   }
 }
 
+function clearHazards() {
+  for (const hazard of hazards) {
+    scene.remove(hazard.mesh);
+    scene.remove(hazard.ring);
+  }
+  hazards.length = 0;
+}
+
 function resetArena() {
+  clearHazards();
   for (const tile of tiles) setTileState(tile, "safe");
   state.elapsed = 0;
   state.nextWaveAt = WAVE_INTERVAL;
+  state.nextHazardAt = 950;
+  state.hazardsDodged = 0;
   state.wave = 0;
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -254,7 +341,8 @@ function resetArena() {
   character.visible = true;
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = "GO FIND YOUR FEET";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : "WATCH FOR ROLLING HAZARDS";
+  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
   resetJoystick();
 }
 
@@ -286,11 +374,11 @@ function finishGame(won) {
   state.velocityZ = 0;
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
   state.bestTime = Math.max(state.bestTime, survived);
-  statusValue.textContent = won ? "ARENA CHAMPION!" : "DOWN YOU GO!";
+  statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
-    won ? "45 seconds survived. The whole arena is cheering for you." : "You stayed in for " + survived + " seconds. Take another run at the tiles.",
+    won ? (state.mode === "fall" ? "45 seconds survived. The whole arena is cheering for you." : "You dodged the chaos for 45 seconds. Nice moves!") : "You stayed in for " + survived + " seconds. Give it another run.",
     "PLAY AGAIN"
   );
 }
@@ -425,12 +513,20 @@ function updateGame(dt) {
   state.elapsed += dt * 1000;
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
   timeValue.textContent = String(Math.ceil(remaining));
-  updateTiles(elapsedTime);
-  if (state.elapsed >= state.nextWaveAt) {
-    startWave();
-    state.nextWaveAt += WAVE_INTERVAL;
+  if (state.mode === "fall") {
+    updateTiles(elapsedTime);
+    if (state.elapsed >= state.nextWaveAt) {
+      startWave();
+      state.nextWaveAt += WAVE_INTERVAL;
+    }
+  } else {
+    if (state.elapsed >= state.nextHazardAt) {
+      spawnHazard();
+      state.nextHazardAt += Math.max(620, 1180 - state.elapsed * 0.006);
+    }
   }
   updatePlayer(dt);
+  if (state.mode === "dodge") updateHazards(dt);
   if (remaining <= 0 && !state.falling) finishGame(true);
 }
 
@@ -483,6 +579,8 @@ const resetJoystick = bindJoystick();
 jumpButton.addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
 dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); dash(); });
 playButton.addEventListener("click", startGame);
+fallModeButton.addEventListener("click", () => setMode("fall"));
+dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 
 renderer.domElement.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button === 0) {
@@ -517,9 +615,10 @@ renderer.setAnimationLoop(render);
 showOverlay(
   "WELCOME TO THE CLUB",
   "DON'T<br /><span>FALL!</span>",
-  "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds.",
+  "Pick a mini-game, then jump into the chaos.",
   "LET'S PLAY"
 );
+setMode("fall");
 
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
