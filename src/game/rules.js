@@ -30,7 +30,7 @@ export function tileIndexAt(x, z, grid) {
 export function hasSafeSupport(x, z, grid, tiles, radius = 0.46) {
   const radiusSquared = radius * radius;
   for (const tile of tiles) {
-    if (tile.state !== "safe") continue;
+    if (tile.state === "gone") continue;
     const column = tile.id % grid.columns;
     const row = Math.floor(tile.id / grid.columns);
     const left = grid.minX + column * grid.stride;
