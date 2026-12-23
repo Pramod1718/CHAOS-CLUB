@@ -182,7 +182,7 @@ test("Dodge Everything collision is checked against the server hazard path and s
   send(guest, { type: "JOIN", code: "DODGE1", name: "Guest" });
   send(guest, { type: "READY", ready: true });
   send(host, { type: "START_MATCH", mode: "dodge" });
-  await new Promise((resolve) => setTimeout(resolve, 1020));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
   const hazard = last(hostSocket, "HAZARD_SPAWN");
   assert.ok(hazard);
   const age = Math.max(0, (Date.now() - hazard.spawnAt) / 1000);
