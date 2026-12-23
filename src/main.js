@@ -1707,6 +1707,7 @@ function bindJoystick() {
   };
   joystick.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (pointerId !== null) return;
     pointerId = event.pointerId;
     joystick.setPointerCapture(event.pointerId);
     update(event);
@@ -1714,8 +1715,15 @@ function bindJoystick() {
   joystick.addEventListener("pointermove", (event) => {
     if (event.pointerId === pointerId) update(event);
   });
-  joystick.addEventListener("pointerup", reset);
-  joystick.addEventListener("pointercancel", reset);
+  joystick.addEventListener("pointerup", (event) => {
+    if (event.pointerId === pointerId) reset();
+  });
+  joystick.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === pointerId) reset();
+  });
+  joystick.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === pointerId) reset();
+  });
   return reset;
 }
 const resetJoystick = bindJoystick();
