@@ -172,3 +172,43 @@ test("broadcasts the same server-scheduled hazard to every player in Dodge Every
   assert.ok(hostEvent.laneIndex >= -3 && hostEvent.laneIndex <= 3);
   assert.ok(Number.isFinite(hostEvent.speed));
 });
+
+
+test("speed pickups are shared and collection is validated and counted once", async () => {
+  const manager = createRoomManager({ codeFactory: () => "ORB001", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "ORB001", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "speed" });
+  await new Promise((resolve) => setTimeout(resolve, 210));
+  const hostPickup = last(hostSocket, "PICKUP_SPAWN");
+  const guestPickup = last(guestSocket, "PICKUP_SPAWN");
+  assert.ok(hostPickup);
+  assert.deepEqual(guestPickup, hostPickup);
+  const x = -5.76 + hostPickup.column * 1.92;
+  const z = -5.76 + hostPickup.row * 1.92;
+  host.client.position = { x, y: 0, z, rotation: 0 };
+  send(host, { type: "COLLECT_PICKUP", pickupId: hostPickup.pickupId });
+  const hostCollected = last(hostSocket, "PICKUP_COLLECTED");
+  const guestCollected = last(guestSocket, "PICKUP_COLLECTED");
+  assert.equal(hostCollected.collected, 1);
+  assert.deepEqual(guestCollected, hostCollected);
+  send(guest, { type: "COLLECT_PICKUP", pickupId: hostPickup.pickupId });
+  assert.equal(last(hostSocket, "PICKUP_COLLECTED").collected, 1);
+});
+
+test("speed pickup collection is rejected when player is too far away", async () => {
+  const manager = createRoomManager({ codeFactory: () => "ORB002", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "ORB002", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "speed" });
+  await new Promise((resolve) => setTimeout(resolve, 210));
+  const pickup = last(hostSocket, "PICKUP_SPAWN");
+  send(host, { type: "COLLECT_PICKUP", pickupId: pickup.pickupId });
+  assert.equal(hostSocket.messages.some((message) => message.type === "PICKUP_COLLECTED"), false);
+});
