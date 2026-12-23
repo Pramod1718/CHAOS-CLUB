@@ -63,7 +63,14 @@ Completed rounds award Club XP based on survival time, with a bonus for winning.
 ## Club achievements
 
 Five local achievements track your play history: finish your first round, play five rounds, win three rounds, survive a complete 45-second round, and earn 100 Club XP. Newly earned achievements are announced on the results screen. Achievement progress is stored with Club XP in the current browser and is not an online leaderboard or synced account.
-\n\n## Daily challenge\n\nA UTC-date-based daily challenge rotates between completing a round, surviving at least 30 seconds, and winning a full round. Progress is stored locally in the browser and awards 20 bonus Club XP once per challenge day. It is not synchronized across devices.\n
+
+
+## Daily challenge
+
+A UTC-date-based daily challenge rotates between completing a round, surviving at least 30 seconds, and winning a full round. Progress is stored locally in the browser and awards 20 bonus Club XP once per challenge day. It is not synchronized across devices.
+
 
 - **Speed Madness:** collect 12 floating golden energy orbs around the arena before the 45-second timer expires.
-\n\n- **Freeze!:** move while the signal says MOVE, then stop completely when FREEZE appears. A movement input during a freeze ends the round. Survive for 45 seconds to win.\n
+
+
+- **Freeze!:** move while the signal says MOVE, then stop completely when FREEZE appears. A movement input during a freeze ends the round. Survive for 45 seconds to win.
