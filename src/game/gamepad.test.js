@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadStatus, requestGamepadRumble } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadMemoryPad, getGamepadStatus, requestGamepadRumble } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -77,4 +77,13 @@ test("shows a connected controller name and hides disconnected controllers", () 
   assert.equal(getGamepadStatus({ connected: true }), "CONTROLLER CONNECTED");
   assert.equal(getGamepadStatus({ connected: false, id: "Wireless Gamepad" }), "");
   assert.equal(getGamepadStatus(null), "");
+});
+
+test("maps controller D-pad buttons to Memory Mayhem pads", () => {
+  assert.equal(getGamepadMemoryPad(Array.from({ length: 16 }, (_, index) => ({ pressed: index === 12 }))), 0);
+  assert.equal(getGamepadMemoryPad(Array.from({ length: 16 }, (_, index) => ({ pressed: index === 13 }))), 1);
+  assert.equal(getGamepadMemoryPad(Array.from({ length: 16 }, (_, index) => ({ pressed: index === 14 }))), 2);
+  assert.equal(getGamepadMemoryPad(Array.from({ length: 16 }, (_, index) => ({ pressed: index === 15 }))), 3);
+  assert.equal(getGamepadMemoryPad([]), null);
+  assert.equal(getGamepadMemoryPad(undefined), null);
 });
