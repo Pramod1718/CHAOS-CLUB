@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, requestGamepadRumble } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -51,4 +51,23 @@ test("right stick camera look handles missing or invalid axes", () => {
   assert.equal(getGamepadLook(undefined), 0);
   assert.equal(getGamepadLook([0, 0, Number.NaN, 0]), 0);
   assert.equal(getGamepadLook([0, 0, 0, 0.8], -1), 0);
+});
+
+test("requests bounded dual-rumble feedback when supported", () => {
+  let received;
+  const controller = { vibrationActuator: { playEffect: (type, options) => { received = { type, options }; return Promise.resolve("complete"); } } };
+  assert.equal(requestGamepadRumble(controller, { duration: 900, strongMagnitude: 2, weakMagnitude: -1 }), true);
+  assert.deepEqual(received, { type: "dual-rumble", options: { duration: 500, strongMagnitude: 1, weakMagnitude: 0, startDelay: 0 } });
+});
+
+test("supports the older pulse actuator and safely handles unsupported controllers", () => {
+  let pulseArgs;
+  assert.equal(requestGamepadRumble({ hapticActuators: [{ pulse: (...args) => { pulseArgs = args; } }] }, { duration: 80, strongMagnitude: 0.4 }), true);
+  assert.deepEqual(pulseArgs, [0.4, 80]);
+  assert.equal(requestGamepadRumble({ connected: true }), false);
+  assert.equal(requestGamepadRumble(null), false);
+});
+
+test("returns false for empty rumble requests", () => {
+  assert.equal(requestGamepadRumble({ vibrationActuator: { playEffect() {} } }, { duration: 0, strongMagnitude: 0 }), false);
 });
