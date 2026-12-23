@@ -95,3 +95,8 @@ In networked **Dodge Everything!** rooms, the server schedules each rolling haza
 ## Shared Speed Madness pickups
 
 Networked **Speed Madness** rooms now receive server-created golden orbs. All players get the same pickup IDs and grid positions. A collection request is accepted only once and only when the server's last accepted player position is close enough to that orb. The server broadcasts the shared collection count, schedules replacements up to the 12-orb target, and declares the player who collects the twelfth orb as the winner. Solo Speed Madness remains locally simulated.
+
+
+## Shared Don't Fall tile waves
+
+In networked **Don't Fall!** rooms, the server selects each wave's tile IDs and broadcasts one shared warning event with the same wave number and warning timestamp to every player. Clients use that timestamp to align the warning and disappearance animation despite small message delays. Solo rounds continue to select tiles locally. Falling and survival outcomes are still evaluated on each client, so full server-authoritative round results remain future work.
