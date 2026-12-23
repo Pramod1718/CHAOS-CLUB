@@ -684,7 +684,8 @@ function finishGame(won) {
   const achievementLine = newAchievements.length
     ? ` Achievement unlocked: ${newAchievements.map((id) => achievementNames[id]).join(", ")}!`
     : "";
-  const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";\n  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
+  const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";
+  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
   statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
