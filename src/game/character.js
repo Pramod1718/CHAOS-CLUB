@@ -113,17 +113,20 @@ export function createToyCharacter(THREE, options = {}) {
 export function animateToyCharacter(character, state, time) {
   const parts = character.userData.animation;
   const moving = Math.min(1, state.moveAmount || 0);
+  const dashing = Boolean(state.dashing);
+  const landing = Math.max(0, Math.min(1, state.landing || 0));
   const running = time * (moving > 0.08 ? 12 : 2.2);
   const jump = state.jumpHeight || 0;
   const falling = Boolean(state.falling);
   parts.visual.position.y = Math.sin(running * 2) * 0.045 * moving + (moving < 0.08 ? Math.sin(time * 2.2) * 0.025 : 0);
-  parts.visual.rotation.z = Math.sin(running) * 0.08 * moving;
-  parts.arms[0].rotation.x = Math.sin(running) * 0.75 * moving - jump * 0.15;
-  parts.arms[1].rotation.x = -Math.sin(running) * 0.75 * moving - jump * 0.15;
+  parts.visual.scale.set(1 + landing * 0.1, 1 - landing * 0.2, 1 + landing * 0.1);
+  parts.visual.rotation.z = Math.sin(running) * 0.08 * moving + (dashing ? -0.16 : 0);
+  parts.arms[0].rotation.x = Math.sin(running) * 0.75 * moving - jump * 0.15 - (dashing ? 0.45 : 0);
+  parts.arms[1].rotation.x = -Math.sin(running) * 0.75 * moving - jump * 0.15 - (dashing ? 0.45 : 0);
   parts.arms[0].rotation.z = 0.08;
   parts.arms[1].rotation.z = -0.08;
-  parts.legs[0].rotation.x = -Math.sin(running) * 0.68 * moving;
-  parts.legs[1].rotation.x = Math.sin(running) * 0.68 * moving;
+  parts.legs[0].rotation.x = -Math.sin(running) * 0.68 * moving - (dashing ? 0.25 : 0);
+  parts.legs[1].rotation.x = Math.sin(running) * 0.68 * moving + (dashing ? 0.25 : 0);
   if (jump > 0.08 || falling) {
     parts.arms[0].rotation.z = 0.72;
     parts.arms[1].rotation.z = -0.72;
