@@ -5,7 +5,7 @@ import { normalizePlayerName } from "./game/lobby.js";
 import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
-import { shouldPauseForHiddenPage } from "./game/lifecycle.js";
+import { clearMovementKeys, shouldPauseForHiddenPage } from "./game/lifecycle.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -1356,6 +1356,7 @@ function pauseGame() {
   state.velocityZ = 0;
   state.move = { x: 0, y: 0 };
   resetJoystick();
+  clearMovementKeys(keyState);
   pauseOverlay.hidden = false;
   countdownOverlay.hidden = true;
   pauseButton.textContent = "RESUME";
