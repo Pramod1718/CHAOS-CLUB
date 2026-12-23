@@ -684,10 +684,14 @@ function clearPickups() {
   pickups.length = 0;
 }
 
-function spawnPickup() {
+function spawnPickup(sharedEvent = null) {
   if (pickups.length >= 5 || state.pickupsCollected >= 12) return;
+  if (sharedEvent && pickups.some((item) => item.pickupId === sharedEvent.pickupId)) return;
   let x = 0, z = 0;
-  for (let attempt = 0; attempt < 16; attempt += 1) {
+  if (sharedEvent && Number.isInteger(sharedEvent.column) && Number.isInteger(sharedEvent.row)) {
+    x = grid.minX + sharedEvent.column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + sharedEvent.row * grid.stride + grid.tileSize / 2;
+  } else for (let attempt = 0; attempt < 16; attempt += 1) {
     const column = Math.floor(matchRandom() * grid.columns);
     const row = Math.floor(matchRandom() * grid.rows);
     x = grid.minX + column * grid.stride + grid.tileSize / 2;
@@ -702,9 +706,22 @@ function spawnPickup() {
   group.add(gem, ring);
   group.position.set(x, 0.85, z);
   scene.add(group);
-  pickups.push({ group, phase: matchRandom() * Math.PI * 2 });
+  pickups.push({ group, phase: matchRandom() * Math.PI * 2, pickupId: sharedEvent?.pickupId ?? null, requested: false });
 }
 
+function applySharedPickupCollection(message) {
+  const index = pickups.findIndex((pickup) => pickup.pickupId === message.pickupId);
+  if (index >= 0) {
+    const pickup = pickups[index];
+    spawnBurst(pickup.group.position.x, 0.9, pickup.group.position.z, particleColors.gold, 15, 2.2);
+    scene.remove(pickup.group);
+    pickups.splice(index, 1);
+  }
+  state.pickupsCollected = Math.max(state.pickupsCollected, Number(message.collected) || 0);
+  waveValue.textContent = String(state.pickupsCollected).padStart(2, "0");
+  audio.play("dodge");
+  statusValue.textContent = message.collectorId === partyClientId ? "NICE PICKUP!" : "A PLAYER GOT AN ORB!";
+}
 function updatePickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i -= 1) {
     const pickup = pickups[i];
@@ -712,6 +729,12 @@ function updatePickups(dt) {
     pickup.group.rotation.y += dt * 1.7;
     pickup.group.position.y = 0.82 + Math.sin(pickup.phase) * 0.14;
     if (Math.hypot(character.position.x - pickup.group.position.x, character.position.z - pickup.group.position.z) < 0.88) {
+      if (partyRoomCode && pickup.pickupId !== null) {
+        if (!pickup.requested) {
+          pickup.requested = partySend("COLLECT_PICKUP", { pickupId: pickup.pickupId });
+        }
+        continue;
+      }
       spawnBurst(pickup.group.position.x, 0.9, pickup.group.position.z, particleColors.gold, 15, 2.2);
       scene.remove(pickup.group);
       pickups.splice(i, 1);
@@ -1010,6 +1033,12 @@ function connectPartyServer() {
       } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
       else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
       else if (message.type === "HAZARD_SPAWN" && state.running && state.mode === "dodge") spawnHazard(message);
+      else if (message.type === "PICKUP_SPAWN" && state.running && state.mode === "speed") spawnPickup(message);
+      else if (message.type === "PICKUP_COLLECTED" && state.running && state.mode === "speed") applySharedPickupCollection(message);
+      else if (message.type === "MATCH_COMPLETED" && state.running && state.mode === "speed") {
+        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+        finishGame(message.winnerId === partyClientId);
+      }
       else if (message.type === "MOVE_CORRECT") {
         if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
           character.position.set(message.x, message.y, message.z);
@@ -1494,7 +1523,7 @@ function updateGame(dt) {
   else updatePlayer(dt);
   if (state.mode === "dodge") updateHazards(dt);
   if (state.mode === "speed") {
-    if (pickups.length < 5) spawnPickup();
+    if (!partyRoomCode && pickups.length < 5) spawnPickup();
     updatePickups(dt);
   }
   if (remaining <= 0 && !state.falling) finishGame(state.mode === "speed" ? state.pickupsCollected >= 12 : state.mode === "loot" ? state.lootScore >= 18 : true);
