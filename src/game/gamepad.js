@@ -10,3 +10,13 @@ export function getGamepadMovement(axes, deadzone = 0.18) {
     y: (rawY / magnitude) * scale
   };
 }
+
+export function getGamepadButtons(buttons) {
+  if (!buttons || typeof buttons.length !== "number") {
+    return { jump: false, dash: false };
+  }
+  return {
+    jump: Boolean(buttons[0]?.pressed),
+    dash: Boolean(buttons[1]?.pressed)
+  };
+}
