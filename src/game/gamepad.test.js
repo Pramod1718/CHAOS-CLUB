@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -19,4 +19,13 @@ test("maps left stick axes to movement", () => {
 test("clamps diagonal stick magnitude to one", () => {
   const result = getGamepadMovement([1, 1]);
   assert.ok(Math.abs(Math.hypot(result.x, result.y) - 1) < 0.000001);
+});
+
+test("maps standard gamepad A and B buttons to jump and dash", () => {
+  assert.deepEqual(getGamepadButtons([{ pressed: true }, { pressed: false }]), { jump: true, dash: false });
+  assert.deepEqual(getGamepadButtons([{ pressed: false }, { pressed: true }]), { jump: false, dash: true });
+});
+
+test("returns released actions when the controller is disconnected", () => {
+  assert.deepEqual(getGamepadButtons(undefined), { jump: false, dash: false });
 });
