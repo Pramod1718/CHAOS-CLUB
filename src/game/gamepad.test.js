@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -38,4 +38,15 @@ test("selects the first connected controller even when an earlier slot is empty"
 test("returns null when no controller is connected", () => {
   assert.equal(getConnectedGamepad([null, { connected: false }]), null);
   assert.equal(getConnectedGamepad(undefined), null);
+});
+
+test("right stick camera look ignores drift and scales past the deadzone", () => {
+  assert.equal(getGamepadLook([0, 0, 0.1, 0]), 0);
+  assert.ok(Math.abs(getGamepadLook([0, 0, 0.6, 0]) - 0.5) < 0.000001);
+  assert.equal(getGamepadLook([0, 0, -1, 0]), -1);
+});
+
+test("right stick camera look handles missing or invalid axes", () => {
+  assert.equal(getGamepadLook(undefined), 0);
+  assert.equal(getGamepadLook([0, 0, Number.NaN, 0]), 0);
 });
