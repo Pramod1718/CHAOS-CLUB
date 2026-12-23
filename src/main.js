@@ -1019,6 +1019,15 @@ function connectPartyServer() {
         startGame({ startAt: message.startAt, seed: message.seed });
         partyStatus.textContent = "Match started!";
       }
+      else if (message.type === "MATCH_TIME_UP") {
+        if (state.running && !state.finished) {
+          state.elapsed = GAME_DURATION * 1000;
+          const won = state.mode === "speed"
+            ? state.pickupsCollected >= 12
+            : state.mode === "loot" ? state.lootScore >= 18 : true;
+          finishGame(won);
+        }
+      }
       else if (message.type === "ERROR") {
         if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
         partyJoinTimer = 0; partyNameInput.disabled = false;
