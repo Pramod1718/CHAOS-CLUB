@@ -1102,24 +1102,29 @@ function connectPartyServer() {
     const check = () => partyServerReady ? resolve(true) : Date.now() - started > 5000 ? resolve(false) : window.setTimeout(check, 100);
     check();
   });
-  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   if (!partyServerUrl) { setPartyStatus("Online rooms are not connected in this build. Solo mini-games are ready."); return false; }
   partySocket = new WebSocket(partyServerUrl);
+  const socket = partySocket;
   setPartyStatus("Connecting to the party server...");
   return new Promise((resolve) => {
     let settled = false;
     const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
-    const timeout = window.setTimeout(() => finish(false), 5000);
-    partySocket.addEventListener("open", () => { setPartyStatus("Waiting for the party server handshake..."); }, { once: true });
-    partySocket.addEventListener("error", () => { window.clearTimeout(timeout); finish(false); setPartyStatus("Party server unavailable. Start the lobby server on port 3001."); }, { once: true });
-    partySocket.addEventListener("close", () => {
-      partyServerReady = false;
-      if (partyRoomCode) clearPartyRoom("Connection lost. Reconnect to the party server.");
+    const timeout = window.setTimeout(() => {
+      finish(false);
+      if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) socket.close();
+      setPartyStatus("Party server timed out. Check the connection and try again.");
+    }, 5000);
+    socket.addEventListener("open", () => { setPartyStatus("Waiting for the party server handshake..."); }, { once: true });
+    socket.addEventListener("error", () => { window.clearTimeout(timeout); finish(false); setPartyStatus("Party server unavailable. Start the lobby server on port 3001."); }, { once: true });
+    socket.addEventListener("close", () => {
+      window.clearTimeout(timeout);
+      if (partySocket === socket) partyServerReady = false;
+      if (partySocket === socket && partyRoomCode) clearPartyRoom("Connection lost. Reconnect to the party server.");
     });
-    partySocket.addEventListener("message", (event) => {
+    socket.addEventListener("message", (event) => {
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
-      if (message.type === "WELCOME") { partyServerReady = true; partyClientId = message.playerId; finish(true); }
+      if (message.type === "WELCOME") { window.clearTimeout(timeout); partyServerReady = true; partyClientId = message.playerId; finish(true); }
       else if (message.type === "ROOM_STATE") {
         if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
         partyJoinTimer = 0; partyRoomCode = message.code; partyPlayers = Array.isArray(message.players) ? message.players.slice(0, 8) : [];
