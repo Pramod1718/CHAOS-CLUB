@@ -118,8 +118,8 @@
             <div class="party-room-card"><div class="party-room-top"><span>ROOM CODE</span><button id="party-copy" class="party-copy" type="button" disabled>COPY</button></div><strong id="party-room-code">------</strong><small id="party-status" role="status" aria-live="polite">Create a room or enter a code to join.</small></div>
             <div class="party-player-heading"><span>PLAYERS</span><small id="party-player-count">0/8</small></div>
             <ul class="party-player-list" id="party-player-list"><li class="party-empty">No room joined yet.</li></ul>
-            <div class="party-actions party-room-actions"><button class="party-action primary" id="party-ready" type="button" disabled>READY UP</button><button class="party-action quiet" id="party-leave" type="button" disabled>LEAVE ROOM</button></div>
-            <small class="party-local-note">NETWORKED LOBBY: rooms connect through the WebSocket server. Live character movement and match synchronization are not connected yet.</small>
+            <div class="party-actions party-room-actions"><button class="party-action primary" id="party-ready" type="button" disabled>READY UP</button><button class="party-action primary" id="party-start" type="button" hidden disabled>START MATCH</button><button class="party-action quiet" id="party-leave" type="button" disabled>LEAVE ROOM</button></div>
+            <small class="party-local-note">PARTY PLAY: the host can start once everyone is ready. Toy characters appear and movement is shared during the round. Arena events are still simulated separately on each device.</small>
             <button class="party-close" id="party-close" type="button">BACK TO GAME MENU</button>
           </section>
         </div>
