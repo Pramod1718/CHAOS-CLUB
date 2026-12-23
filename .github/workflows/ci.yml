@@ -1,7 +1,7 @@
 name: Game checks
 on:
   push:
-    branches: [main]
+    branches: [main, feature/party-game-expansion]
   pull_request:
     branches: [main]
 jobs:
