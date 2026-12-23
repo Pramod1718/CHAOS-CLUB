@@ -87,6 +87,44 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     room.eventTimers.add(timer);
     timer.unref?.();
   }
+  function scheduleFreezePhase(room, signal, startAt, durationMs) {
+    const timer = setTimeout(() => {
+      room.eventTimers?.delete(timer);
+      if (rooms.get(room.code) !== room || !room.matchActive || room.matchMode !== "freeze") return;
+      room.freezeActive = signal === "FREEZE";
+      room.freezePhase = (room.freezePhase ?? 0) + 1;
+      if (room.freezeActive) {
+        room.freezeBaselines = new Map();
+        for (const id of room.alivePlayers) {
+          const member = clients.get(id);
+          if (member) room.freezeBaselines.set(id, { x: member.position.x, y: member.position.y, z: member.position.z });
+        }
+      }
+      const event = { signal, phase: room.freezePhase, startAt, durationMs };
+      for (const id of room.players.keys()) send(clients.get(id), "FREEZE_SIGNAL", event);
+      const nextSignal = signal === "MOVE" ? "FREEZE" : "MOVE";
+      const nextDuration = nextSignal === "FREEZE" ? randomInt(1300, 2201) : randomInt(2800, 5001);
+      scheduleFreezePhase(room, nextSignal, startAt + durationMs, nextDuration);
+    }, Math.max(0, startAt - Date.now()));
+    room.eventTimers ??= new Set();
+    room.eventTimers.add(timer);
+    timer.unref?.();
+  }
+  function finishFreezeMatch(room) {
+    if (!room.matchActive || room.matchMode !== "freeze") return;
+    room.matchActive = false;
+    clearRoomTimers(room);
+    const winners = [...(room.alivePlayers ?? [])];
+    const result = { mode: "freeze", winnerIds: winners, players: [...room.players.keys()].map((id) => ({ playerId: id, alive: room.alivePlayers.has(id) })) };
+    for (const id of room.players.keys()) send(clients.get(id), "MATCH_RESULTS", result);
+  }
+  function eliminateFreezePlayer(room, client) {
+    if (!room.alivePlayers?.has(client.id)) return;
+    room.alivePlayers.delete(client.id);
+    const elimination = { playerId: client.id, reason: "moved-during-freeze", aliveCount: room.alivePlayers.size };
+    for (const id of room.players.keys()) send(clients.get(id), "PLAYER_ELIMINATED", elimination);
+    if (room.alivePlayers.size <= 1) finishFreezeMatch(room);
+  }
   function schedulePickup(room, spawnAt) {
     if (room.pickupsSpawned >= 12 || room.pickupsActive.size >= 5) return;
     const timer = setTimeout(() => {
@@ -198,6 +236,9 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.pickupsActive = new Map();
           room.alivePlayers = new Set(room.players.keys());
           room.activeHazards = new Map();
+          room.freezeActive = false;
+          room.freezePhase = 0;
+          room.freezeBaselines = new Map();
           for (const memberId of room.players.keys()) {
             const member = clients.get(memberId);
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
@@ -208,6 +249,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           if (mode === "fall") scheduleTileWave(room, room.startAt + 2600);
           if (mode === "dodge") scheduleHazard(room, room.startAt + 950);
           if (mode === "speed") for (let index = 0; index < 5; index += 1) schedulePickup(room, room.startAt + 150 + index * 100);
+          if (mode === "freeze") scheduleFreezePhase(room, "MOVE", room.startAt, randomInt(2800, 5001));
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
           if (room.matchTimer) clearTimeout(room.matchTimer);
           room.matchTimer = setTimeout(() => {
@@ -216,6 +258,8 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
               finishFallMatch(room);
             } else if (room.matchMode === "dodge") {
               finishDodgeMatch(room);
+            } else if (room.matchMode === "freeze") {
+              finishFreezeMatch(room);
             } else {
               room.matchActive = false;
               clearRoomTimers(room);
@@ -264,7 +308,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           return;
         }
         if (message.type === "MOVE") {
-          if (!room.matchActive || ((room.matchMode === "fall" || room.matchMode === "dodge") && !room.alivePlayers?.has(client.id))) return;
+          if (!room.matchActive || ((room.matchMode === "fall" || room.matchMode === "dodge" || room.matchMode === "freeze") && !room.alivePlayers?.has(client.id))) return;
           const now = Date.now();
           if (now - (client.lastMoveAt || 0) < 45) return;
           const x = Number(message.x), y = Number(message.y), z = Number(message.z), rotation = Number(message.rotation);
@@ -281,6 +325,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           }
           client.lastMoveAt = now;
           client.position = { x, y, z, rotation: Math.atan2(Math.sin(rotation), Math.cos(rotation)) };
+          if (room.matchMode === "freeze" && room.freezeActive) {
+            const baseline = room.freezeBaselines?.get(client.id);
+            if (baseline && (Math.hypot(x - baseline.x, z - baseline.z) > 0.18 || Math.abs(y - baseline.y) > 0.18)) {
+              eliminateFreezePlayer(room, client);
+              return;
+            }
+          }
           if (room.matchMode === "dodge" && client.position.y <= 0.95) {
             const nowElapsed = Date.now();
             for (const [hazardId, hazard] of room.activeHazards ?? []) {
