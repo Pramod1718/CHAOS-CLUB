@@ -66,3 +66,4 @@ Five local achievements track your play history: finish your first round, play f
 \n\n## Daily challenge\n\nA UTC-date-based daily challenge rotates between completing a round, surviving at least 30 seconds, and winning a full round. Progress is stored locally in the browser and awards 20 bonus Club XP once per challenge day. It is not synchronized across devices.\n
 
 - **Speed Madness:** collect 12 floating golden energy orbs around the arena before the 45-second timer expires.
+\n\n- **Freeze!:** move while the signal says MOVE, then stop completely when FREEZE appears. A movement input during a freeze ends the round. Survive for 45 seconds to win.\n
