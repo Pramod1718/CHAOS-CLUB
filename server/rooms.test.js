@@ -112,6 +112,7 @@ test("rejects impossible movement and sends the last accepted position back", ()
   send(host, { type: "MOVE", x: 1, y: 0, z: 0, rotation: 0.2 });
   const accepted = last(guestSocket, "PLAYER_MOVE");
   assert.equal(accepted.x, 1);
+  await new Promise((resolve) => setTimeout(resolve, 55));
   send(host, { type: "MOVE", x: 6, y: 0, z: 0, rotation: 0.4 });
   const correction = last(hostSocket, "MOVE_CORRECT");
   assert.equal(correction.x, 1);
