@@ -38,6 +38,12 @@ export function getGamepadLook(axes, axisIndex = 2, deadzone = 0.2) {
   return Math.sign(rawValue) * magnitude;
 }
 
+export function getGamepadStatus(gamepad) {
+  if (!gamepad?.connected) return "";
+  const name = typeof gamepad.id === "string" ? gamepad.id.trim() : "";
+  return name ? `CONTROLLER: ${name}` : "CONTROLLER CONNECTED";
+}
+
 export function requestGamepadRumble(gamepad, effect = {}) {
   if (!gamepad || typeof effect !== "object") return false;
   const duration = Math.max(0, Math.min(500, Number(effect.duration) || 0));
