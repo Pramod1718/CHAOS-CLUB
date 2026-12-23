@@ -82,3 +82,20 @@ test("relays bounded player positions to other room members only during a match"
   send(host, { type: "MOVE", x: 90, y: 0, z: 0, rotation: 0 });
   assert.equal(last(guestSocket, "PLAYER_MOVE").x, 2.5);
 });
+
+
+test("broadcasts one shared start timestamp and seed to every player", () => {
+  const manager = createRoomManager({ codeFactory: () => "SYNC22" });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "SYNC22", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  const hostStart = last(hostSocket, "MATCH_START");
+  const guestStart = last(guestSocket, "MATCH_START");
+  assert.equal(hostStart.startAt, guestStart.startAt);
+  assert.equal(hostStart.seed, guestStart.seed);
+  assert.equal(Number.isInteger(hostStart.seed), true);
+  assert.ok(hostStart.startAt >= Date.now() + 4500);
+});
