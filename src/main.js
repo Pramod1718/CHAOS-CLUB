@@ -11,7 +11,9 @@ import {
   normalizeVector,
   hasSafeSupport,
   chooseWaveTiles,
-  isHazardCollision
+  isHazardCollision,
+  calculateRoundXp,
+  getUnlockedColorIds
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
@@ -194,8 +196,38 @@ const suitColors = {
   coral: { label: "CORAL", value: 0xff8b62, accent: 0xc8ff65 },
   blue: { label: "BLUE", value: 0x579fe0, accent: 0xffd166 },
   purple: { label: "PURPLE", value: 0x9b83df, accent: 0x8df0d0 },
-  lime: { label: "LIME", value: 0x8ecb64, accent: 0xff987c }
+  lime: { label: "LIME", value: 0x8ecb64, accent: 0xff987c },
+  gold: { label: "GOLD", value: 0xe4b84f, accent: 0xfff0a8 },
+  mint: { label: "MINT", value: 0x65cbb0, accent: 0xffd8a8 }
 };
+const PROGRESS_KEY = "chaos-club-progress-v1";
+const xpValue = document.querySelector("#xp-value");
+const unlockHint = document.querySelector("#unlock-hint");
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+    return { xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : 0 };
+  } catch {
+    return { xp: 0 };
+  }
+}
+let progression = loadProgress();
+function saveProgress() {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
+}
+function syncProgressUI() {
+  const unlocked = getUnlockedColorIds(progression.xp);
+  xpValue.textContent = `${progression.xp} XP`;
+  colorButtons.forEach((button) => {
+    const isUnlocked = unlocked.includes(button.dataset.color);
+    button.disabled = !isUnlocked;
+    button.title = isUnlocked ? suitColors[button.dataset.color].label : `Unlock at ${button.dataset.color === "gold" ? 35 : 75} XP`;
+    button.setAttribute("aria-label", isUnlocked ? suitColors[button.dataset.color].label : `${suitColors[button.dataset.color].label}, locked`);
+  });
+  if (!unlocked.includes("gold")) unlockHint.textContent = `Earn ${Math.max(0, 35 - progression.xp)} more XP to unlock GOLD. MINT unlocks at 75 XP.`;
+  else if (!unlocked.includes("mint")) unlockHint.textContent = `GOLD unlocked! Earn ${75 - progression.xp} more XP to unlock MINT.`;
+  else unlockHint.textContent = "GOLD and MINT unlocked. Keep playing to build your Club XP.";
+}
 let selectedLook = 0;
 let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
@@ -588,11 +620,15 @@ function finishGame(won) {
   state.velocityX = 0;
   state.velocityZ = 0;
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
+  const xpEarned = calculateRoundXp(survived, won);
+  progression.xp += xpEarned;
+  saveProgress();
+  syncProgressUI();
   state.bestTime = Math.max(state.bestTime, survived);
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : `Hazards dodged: ${state.hazardsDodged}`;
-  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. Best survival: ${state.bestTime}s.`;
+  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned} Club XP. Best survival: ${state.bestTime}s.`;
   statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
@@ -972,6 +1008,7 @@ showOverlay(
   "LET'S PLAY"
 );
 setMode("fall");
+syncProgressUI();
 applyCharacter();
 
 window.addEventListener("beforeunload", () => {
