@@ -39,6 +39,17 @@
           <div class="dash-status" id="dash-status" aria-live="polite">DASH READY</div>
         </div>
 
+        <section class="memory-panel" id="memory-panel" aria-label="Memory Mayhem controls" hidden>
+          <div class="memory-heading"><strong id="memory-round">PATTERN 01</strong><span id="memory-status" aria-live="polite">WATCH THE PATTERN</span></div>
+          <div class="memory-pads" role="group" aria-label="Repeat the four-pad sequence">
+            <button class="memory-pad memory-pad-0" type="button" data-pad="0" aria-label="Pad 1" disabled>1</button>
+            <button class="memory-pad memory-pad-1" type="button" data-pad="1" aria-label="Pad 2" disabled>2</button>
+            <button class="memory-pad memory-pad-2" type="button" data-pad="2" aria-label="Pad 3" disabled>3</button>
+            <button class="memory-pad memory-pad-3" type="button" data-pad="3" aria-label="Pad 4" disabled>4</button>
+          </div>
+          <small class="memory-hint">WATCH, THEN REPEAT · KEYS 1–4 ALSO WORK</small>
+        </section>
+
         <div class="screen-overlay" id="screen-overlay">
           <div class="dialog">
             <div class="dialog-kicker" id="dialog-kicker">WELCOME TO THE CLUB</div>
@@ -49,6 +60,7 @@
               <button class="mode-option" id="mode-dodge" type="button" aria-pressed="false"><strong>02</strong><span>DODGE EVERYTHING</span><small>Jump over rolling hazards</small></button>
               <button class="mode-option" id="mode-speed" type="button" aria-pressed="false"><strong>03</strong><span>SPEED MADNESS</span><small>Collect 12 golden orbs</small></button>
               <button class="mode-option" id="mode-freeze" type="button" aria-pressed="false"><strong>04</strong><span>FREEZE!</span><small>Stop when the signal changes</small></button>
+              <button class="mode-option" id="mode-memory" type="button" aria-pressed="false"><strong>05</strong><span>MEMORY MAYHEM</span><small>Repeat the glowing pad pattern</small></button>
             </div>
             <div class="character-picker">
               <div class="picker-heading"><span>CHOOSE YOUR TOY</span><small id="character-name">BUBBLE BOT</small></div>
