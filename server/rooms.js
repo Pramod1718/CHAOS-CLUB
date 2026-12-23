@@ -39,7 +39,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     else broadcast(room);
   }
   function connect(socket) {
-    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0 };
+    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
     clients.set(client.id, client);
     send(client, "WELCOME", { playerId: client.id });
     return {
@@ -83,6 +83,10 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           const allowedModes = new Set(["fall", "dodge", "speed", "freeze", "memory", "loot"]);
           const mode = allowedModes.has(message.mode) ? message.mode : "fall";
           room.matchActive = true;
+          for (const memberId of room.players.keys()) {
+            const member = clients.get(memberId);
+            if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
+          }
           room.matchSeed = randomInt(1, 0x7fffffff);
           room.startAt = Date.now() + 5000;
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
@@ -92,17 +96,27 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           if (!room.matchActive) return;
           const now = Date.now();
           if (now - (client.lastMoveAt || 0) < 45) return;
-          client.lastMoveAt = now;
           const x = Number(message.x), y = Number(message.y), z = Number(message.z), rotation = Number(message.rotation);
           if (![x, y, z, rotation].every(Number.isFinite)) return;
-          if (Math.abs(x) > 7 || Math.abs(z) > 7 || y < -5 || y > 4) return;
+          const previous = client.position;
+          const elapsedSeconds = client.lastMoveAt ? Math.max(0.045, Math.min(0.25, (now - client.lastMoveAt) / 1000)) : 0.25;
+          const horizontalDistance = Math.hypot(x - previous.x, z - previous.z);
+          const verticalDistance = Math.abs(y - previous.y);
+          const invalidBounds = Math.abs(x) > 6.2 || Math.abs(z) > 6.2 || y < -5 || y > 2.1;
+          const impossibleMovement = horizontalDistance > 13.5 * elapsedSeconds + 0.65 || verticalDistance > 14 * elapsedSeconds + 0.7;
+          if (invalidBounds || impossibleMovement) {
+            send(client, "MOVE_CORRECT", { ...previous });
+            return;
+          }
+          client.lastMoveAt = now;
+          client.position = { x, y, z, rotation: Math.atan2(Math.sin(rotation), Math.cos(rotation)) };
           for (const id of room.players.keys()) {
             if (id !== client.id) send(clients.get(id), "PLAYER_MOVE", {
               playerId: client.id,
-              x: Math.max(-7, Math.min(7, x)),
-              y: Math.max(-5, Math.min(4, y)),
-              z: Math.max(-7, Math.min(7, z)),
-              rotation
+              x: client.position.x,
+              y: client.position.y,
+              z: client.position.z,
+              rotation: client.position.rotation
             });
           }
           return;
