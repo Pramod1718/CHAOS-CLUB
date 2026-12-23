@@ -142,7 +142,11 @@ scene.fog = new THREE.Fog(0x8bdcf2, 24, 58);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
 camera.position.set(0, 8.2, 10.8);
 
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let prefersReducedMotion = reducedMotionQuery.matches;
+reducedMotionQuery.addEventListener("change", (event) => {
+  prefersReducedMotion = event.matches;
+});
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
 renderer.shadowMap.enabled = true;
@@ -398,6 +402,14 @@ function spawnBurst(x, y, z, color = particleColors.mint, count = 12, power = 2.
 }
 
 function updateParticles(dt) {
+  if (prefersReducedMotion) {
+    for (const particle of particles) {
+      scene.remove(particle.mesh);
+      particle.material.dispose();
+    }
+    particles.length = 0;
+    return;
+  }
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     const particle = particles[i];
     particle.life -= dt;
