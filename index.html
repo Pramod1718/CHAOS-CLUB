@@ -100,8 +100,28 @@
               </div>
             </div>
             <button id="play-button" class="play-button" type="button">LET'S PLAY <span aria-hidden="true">→</span></button>
+            <button id="open-party-button" class="party-launch" type="button">OPEN PARTY LOBBY</button>
             <div class="dialog-controls">MOVE <b>WASD</b> / <b>ARROWS</b><i></i> JUMP <b>SPACE</b><i></i> DASH <b>SHIFT</b></div>
           </div>
+        </div>
+
+
+        <div class="party-overlay" id="party-overlay" hidden>
+          <section class="party-dialog" role="dialog" aria-modal="true" aria-labelledby="party-title">
+            <div class="dialog-kicker">CHAOS CLUB · PARTY SETUP</div>
+            <h2 id="party-title">PARTY <span>LOBBY</span></h2>
+            <p class="party-intro">Create a room or join one with a six-character code.</p>
+            <label class="party-field-label" for="party-name">YOUR PLAYER NAME</label>
+            <input class="party-input" id="party-name" maxlength="16" autocomplete="nickname" value="Player" />
+            <div class="party-actions"><button class="party-action primary" id="party-create" type="button">CREATE ROOM</button></div>
+            <div class="party-join-row"><input class="party-input party-code-input" id="party-code-input" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" /><button class="party-action" id="party-join" type="button">JOIN</button></div>
+            <div class="party-room-card"><div class="party-room-top"><span>ROOM CODE</span><button id="party-copy" class="party-copy" type="button" disabled>COPY</button></div><strong id="party-room-code">------</strong><small id="party-status" role="status" aria-live="polite">Create a room or enter a code to join.</small></div>
+            <div class="party-player-heading"><span>PLAYERS</span><small id="party-player-count">0/8</small></div>
+            <ul class="party-player-list" id="party-player-list"><li class="party-empty">No room joined yet.</li></ul>
+            <div class="party-actions party-room-actions"><button class="party-action primary" id="party-ready" type="button" disabled>READY UP</button><button class="party-action quiet" id="party-leave" type="button" disabled>LEAVE ROOM</button></div>
+            <small class="party-local-note">LOCAL PREVIEW: rooms sync only between tabs of this browser. Internet multiplayer and synchronized matches are not connected yet.</small>
+            <button class="party-close" id="party-close" type="button">BACK TO GAME MENU</button>
+          </section>
         </div>
 
         <div class="pause-overlay" id="pause-overlay" hidden>
