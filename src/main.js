@@ -6,7 +6,7 @@ import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad } from "./game/gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook } from "./game/gamepad.js";
 import { getAvailableStorage } from "./game/storage.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
@@ -1839,6 +1839,9 @@ function render() {
 
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
+  if (state.running && !state.paused && gamepad) {
+    state.cameraYaw -= getGamepadLook(gamepad.axes) * dt * 2.4;
+  }
   updateGame(dt);
   updateMatchFeedback();
   broadcastLocalPosition();
