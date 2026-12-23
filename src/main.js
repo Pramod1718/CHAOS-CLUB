@@ -1361,6 +1361,7 @@ function pauseGame() {
   countdownOverlay.hidden = true;
   pauseButton.textContent = "RESUME";
   statusValue.textContent = "GAME PAUSED";
+  if (!document.hidden) resumeButton.focus();
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -1381,6 +1382,7 @@ function resumeGame() {
     countdownLabel.textContent = state.countdownRemaining > 0.45 ? "GET READY" : "START!";
   }
   pauseButton.textContent = "PAUSE";
+  if (!pauseButton.hidden) pauseButton.focus();
   statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : state.mode === "memory" ? "REPEAT THE PATTERN!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
 }
 
@@ -1409,6 +1411,7 @@ function quitToMenu() {
   pauseOverlay.hidden = true;
   resetArena();
   showOverlay("BACK TO THE CLUB", "READY FOR<br /><span>ANOTHER?</span>", "Choose a mini-game and character, then jump back in.", "LET'S PLAY");
+  playButton.focus();
 }
 
 function getKeyboardInput() {
@@ -1713,6 +1716,27 @@ dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); 
 playButton.addEventListener("click", startGame);
 pauseButton.addEventListener("click", togglePause);
 resumeButton.addEventListener("click", resumeGame);
+
+// Keep keyboard focus inside the pause dialog while it is open.
+pauseOverlay.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const focusable = [...pauseOverlay.querySelectorAll(
+    'button:not([disabled]):not([hidden]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter((element) => element.getClientRects().length > 0);
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !pauseOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !pauseOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 restartButton.addEventListener("click", restartGame);
 quitButton.addEventListener("click", quitToMenu);
 soundButton.addEventListener("click", () => {
