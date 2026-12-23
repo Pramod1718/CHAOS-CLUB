@@ -516,7 +516,7 @@ function setMode(mode) {
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
     : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
-    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round.";
+    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : mode === "freeze" ? "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round." : "Watch the four glowing pads, then repeat the sequence in the same order. Each correct pattern gets longer. Make it through 45 seconds!";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
 }
 
@@ -761,7 +761,7 @@ function resetArena() {
   character.visible = true;
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : "MOVE WHEN THE SIGNAL SAYS GO";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : state.mode === "freeze" ? "MOVE WHEN THE SIGNAL SAYS GO" : "WATCH THE PATTERN";
   modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : state.mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
   resetJoystick();
 }
@@ -890,7 +890,7 @@ function resumeGame() {
     countdownLabel.textContent = state.countdownRemaining > 0.45 ? "GET READY" : "START!";
   }
   pauseButton.textContent = "PAUSE";
-  statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
+  statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : state.mode === "memory" ? "REPEAT THE PATTERN!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
 }
 
 function togglePause() {
