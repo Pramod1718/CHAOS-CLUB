@@ -18,6 +18,8 @@ import {
   getNextFreezeDelay,
   createMemorySequence,
   evaluateMemoryTap,
+  getLootValue,
+  addLootScore,
   calculateRoundXp,
   getUnlockedColorIds,
   getUnlockedAchievementIds
@@ -62,6 +64,7 @@ const dodgeModeButton = document.querySelector("#mode-dodge");
 const speedModeButton = document.querySelector("#mode-speed");
 const freezeModeButton = document.querySelector("#mode-freeze");
 const memoryModeButton = document.querySelector("#mode-memory");
+const lootModeButton = document.querySelector("#mode-loot");
 const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
@@ -282,10 +285,19 @@ let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
 const pickups = [];
+const lootItems = [];
 const pickupGeometry = new THREE.OctahedronGeometry(0.38, 0);
 const pickupMaterial = new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xc47a16, emissiveIntensity: 0.7, metalness: 0.12, roughness: 0.28 });
 const pickupRingGeometry = new THREE.TorusGeometry(0.56, 0.045, 8, 24);
 const pickupRingMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0a8 });
+const lootGeometries = [new THREE.OctahedronGeometry(0.27, 0), new THREE.SphereGeometry(0.3, 12, 10), new THREE.BoxGeometry(0.52, 0.42, 0.42)];
+const lootMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xb87512, emissiveIntensity: 0.5, metalness: 0.25, roughness: 0.3 }),
+  new THREE.MeshStandardMaterial({ color: 0xff9b83, emissive: 0x9b3d2b, emissiveIntensity: 0.28, roughness: 0.48 }),
+  new THREE.MeshStandardMaterial({ color: 0x9db9f2, emissive: 0x405eaa, emissiveIntensity: 0.35, metalness: 0.18, roughness: 0.32 })
+];
+const lootRingGeometry = new THREE.TorusGeometry(0.48, 0.035, 7, 20);
+const lootRingMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
 
 const particles = [];
 const particleGeometry = new THREE.SphereGeometry(0.075, 7, 6);
@@ -406,6 +418,8 @@ const state = {
   memoryNextAt: 0,
   memoryRound: 1,
   memoryStarted: false,
+  lootScore: 0,
+  nextLootAt: 900,
   countdownRemaining: 0
 };
 
@@ -504,19 +518,21 @@ function setMode(mode) {
   speedModeButton.classList.toggle("is-selected", mode === "speed");
   freezeModeButton.classList.toggle("is-selected", mode === "freeze");
   memoryModeButton.classList.toggle("is-selected", mode === "memory");
+  lootModeButton.classList.toggle("is-selected", mode === "loot");
   fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
   dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
   speedModeButton.setAttribute("aria-pressed", String(mode === "speed"));
   freezeModeButton.setAttribute("aria-pressed", String(mode === "freeze"));
   memoryModeButton.setAttribute("aria-pressed", String(mode === "memory"));
+  lootModeButton.setAttribute("aria-pressed", String(mode === "loot"));
   memoryPanel.hidden = true;
   gameShell.classList.remove("memory-mode");
-  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
-  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : mode === "freeze" ? "FREEZE<br /><span>DON'T MOVE!</span>" : "MEMORY<br /><span>MAYHEM!</span>";
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : mode === "freeze" ? "FREEZE!" : mode === "memory" ? "MEMORY MAYHEM" : "GRAB THE LOOT";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : mode === "freeze" ? "FREEZE<br /><span>DON'T MOVE!</span>" : mode === "memory" ? "MEMORY<br /><span>MAYHEM!</span>" : "GRAB<br /><span>THE LOOT!</span>";
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
     : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
-    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : mode === "freeze" ? "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round." : "Watch the four glowing pads, then repeat the sequence in the same order. Each correct pattern gets longer. Make it through 45 seconds!";
+    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : mode === "freeze" ? "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round." : mode === "memory" ? "Watch the four glowing pads, then repeat the sequence in the same order. Each correct pattern gets longer. Make it through 45 seconds!" : "Race around the arena to collect treasure. Coins are worth 1, loot bags 3 and treasure chests 5. Reach 18 points before the 45-second timer ends!";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
 }
 
@@ -575,6 +591,70 @@ function handleMemoryTap(padIndex) {
     state.memoryNextAt = state.elapsed + 700;
     memoryStatus.textContent = "NICE! NEXT PATTERN";
     memoryPads.forEach((pad) => { pad.disabled = true; });
+  }
+}
+
+function clearLoot() {
+  for (const item of lootItems) {
+    scene.remove(item.group);
+  }
+  lootItems.length = 0;
+}
+
+function spawnLoot() {
+  if (lootItems.length >= 4 || state.lootScore >= 18) return;
+  const value = getLootValue();
+  let x = 0, z = 0;
+  for (let attempt = 0; attempt < 18; attempt += 1) {
+    const column = Math.floor(Math.random() * grid.columns);
+    const row = Math.floor(Math.random() * grid.rows);
+    x = grid.minX + column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + row * grid.stride + grid.tileSize / 2;
+    if (Math.hypot(x - character.position.x, z - character.position.z) > 1.8 && !lootItems.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.05)) break;
+  }
+  const kind = value === 1 ? 0 : value === 3 ? 1 : 2;
+  const group = new THREE.Group();
+  const treasure = new THREE.Mesh(lootGeometries[kind], lootMaterials[kind]);
+  treasure.position.y = 0.25;
+  group.add(treasure);
+  const ring = new THREE.Mesh(lootRingGeometry, lootRingMaterial);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.05;
+  group.add(ring);
+  if (kind === 2) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.46, 0.45), lootMaterials[0]);
+    band.position.y = 0.25;
+    group.add(band);
+  }
+  group.position.set(x, 0.78, z);
+  scene.add(group);
+  lootItems.push({ group, value, phase: Math.random() * Math.PI * 2 });
+}
+
+function updateLoot(dt) {
+  if (state.elapsed >= state.nextLootAt && lootItems.length < 4 && state.lootScore < 18) {
+    spawnLoot();
+    state.nextLootAt = state.elapsed + 1250;
+  }
+  for (let i = lootItems.length - 1; i >= 0; i -= 1) {
+    const item = lootItems[i];
+    item.phase += dt * 2.5;
+    item.group.rotation.y += dt * 1.15;
+    item.group.position.y = 0.78 + Math.sin(item.phase) * 0.12;
+    if (Math.hypot(character.position.x - item.group.position.x, character.position.z - item.group.position.z) < 0.92) {
+      const result = addLootScore(state.lootScore, item.value);
+      state.lootScore = result.score;
+      spawnBurst(item.group.position.x, 0.85, item.group.position.z, item.value === 1 ? particleColors.gold : item.value === 3 ? particleColors.coral : particleColors.blue, 12 + item.value * 2, 1.8);
+      scene.remove(item.group);
+      lootItems.splice(i, 1);
+      waveValue.textContent = String(state.lootScore).padStart(2, "0");
+      audio.play("dodge");
+      statusValue.textContent = result.complete ? "TREASURE TARGET REACHED!" : item.value === 5 ? "BIG TREASURE! +5" : item.value === 3 ? "LOOT BAG! +3" : "COIN COLLECTED! +1";
+      if (result.complete) {
+        finishGame(true);
+        return;
+      }
+    }
   }
 }
 
@@ -729,6 +809,9 @@ function resetArena() {
   state.nextHazardAt = 950;
   state.hazardsDodged = 0;
   state.pickupsCollected = 0;
+  clearLoot();
+  state.lootScore = 0;
+  state.nextLootAt = 900;
   state.freezeActive = false;
   state.freezeUntil = 0;
   state.nextFreezeAt = 2800;
@@ -759,9 +842,11 @@ function resetArena() {
   character.position.set(0, 0, 0);
   character.rotation.set(0, 0, 0);
   character.visible = true;
-  waveValue.textContent = "01";
+  waveValue.textContent = state.mode === "loot" ? "00" : "01";
+  const waveLabel = document.querySelector(".wave-card .hud-label");
+  if (waveLabel) waveLabel.textContent = state.mode === "loot" ? "SCORE" : "ROUND";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : state.mode === "freeze" ? "MOVE WHEN THE SIGNAL SAYS GO" : "WATCH THE PATTERN";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : state.mode === "freeze" ? "MOVE WHEN THE SIGNAL SAYS GO" : state.mode === "memory" ? "WATCH THE PATTERN" : "COLLECT TREASURE";
   modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : state.mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
   resetJoystick();
 }
@@ -840,6 +925,8 @@ function finishGame(won) {
   syncProgressUI();
   syncDailyUI();
   state.bestTime = Math.max(state.bestTime, survived);
+  const waveLabel = document.querySelector(".wave-card .hud-label");
+  if (waveLabel) waveLabel.textContent = "ROUND";
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
@@ -856,7 +943,7 @@ function finishGame(won) {
     : "";
   const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";
   const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
-  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "memory" ? "PATTERN MISSED!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
+  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "loot" ? "NOT ENOUGH TREASURE!" : state.mode === "memory" ? "PATTERN MISSED!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
@@ -1156,7 +1243,7 @@ function updateGame(dt) {
     if (pickups.length < 5) spawnPickup();
     updatePickups(dt);
   }
-  if (remaining <= 0 && !state.falling) finishGame(state.mode !== "speed" || state.pickupsCollected >= 12);
+  if (remaining <= 0 && !state.falling) finishGame(state.mode === "speed" ? state.pickupsCollected >= 12 : state.mode === "loot" ? state.lootScore >= 18 : true);
   updateMatchFeedback();
 }
 
@@ -1224,6 +1311,7 @@ dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 speedModeButton.addEventListener("click", () => setMode("speed"));
 freezeModeButton.addEventListener("click", () => setMode("freeze"));
 memoryModeButton.addEventListener("click", () => setMode("memory"));
+lootModeButton.addEventListener("click", () => setMode("loot"));
 memoryPads.forEach((pad) => pad.addEventListener("click", () => handleMemoryTap(Number(pad.dataset.pad))));
 characterButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
