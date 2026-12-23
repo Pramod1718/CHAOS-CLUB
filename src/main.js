@@ -963,7 +963,7 @@ characterButtons.forEach((button, index) => {
 });
 colorButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    if (state.running) return;
+    if (state.running || button.disabled) return;
     selectedColor = button.dataset.color;
     applyCharacter();
   });
