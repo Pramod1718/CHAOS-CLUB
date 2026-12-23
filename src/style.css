@@ -389,3 +389,54 @@ button { font: inherit; }
 @media (max-height: 560px) and (orientation: landscape) {
   .match-feedback { top: 55px; }
 }
+
+
+/* Local XP and unlockable suit colours */
+.color-options { flex-wrap: wrap; }
+.color-option[data-color="gold"] { --swatch: #e4b84f; }
+.color-option[data-color="mint"] { --swatch: #65cbb0; }
+.color-option:disabled {
+  position: relative;
+  opacity: .5;
+  filter: grayscale(.55);
+  cursor: not-allowed;
+  transform: none;
+}
+.color-option:disabled::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #fff;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+}
+.color-option:disabled::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 9px;
+  width: 11px;
+  height: 9px;
+  border: 1.5px solid #fff;
+  border-radius: 2px;
+  background: #536b7c;
+}
+.progress-card {
+  margin: 11px auto 0;
+  padding: 9px 12px 8px;
+  border: 1px solid #e0e9eb;
+  border-radius: 11px;
+  background: #f3f8f7;
+  text-align: left;
+}
+.progress-card > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.progress-card span { color: #6c8796; font-size: 8px; font-weight: 1000; letter-spacing: 1.1px; }
+.progress-card strong { color: #397d69; font-size: 11px; font-weight: 1000; }
+.progress-card p { margin: 4px 0 0; color: #7b8fa2; font-size: 8px; font-weight: 800; line-height: 1.35; }
+@media (max-width: 440px) {
+  .progress-card { margin-top: 8px; padding: 7px 10px; }
+  .progress-card p { font-size: 7px; }
+}
