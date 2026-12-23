@@ -941,8 +941,12 @@ if (partyChannel) {
     const message = event.data;
     if (!message || typeof message !== "object" || !message.roomCode || message.roomCode !== partyRoomCode || message.playerId === partyClientId) return;
     if (partyIsHost && message.type === "JOIN" && message.player?.id) {
-      partyPlayers = upsertLobbyPlayer(partyPlayers, { id: message.player.id, name: normalizePlayerName(message.player.name), host: false, ready: false });
-      partyMessage("STATE", { players: partyPlayers }); setPartyStatus("Room is open. Share the code with your party."); renderPartyLobby();
+      if (partyPlayers.length >= 8 && !partyPlayers.some((player) => player.id === message.player.id)) {
+        partyMessage("FULL", { targetId: message.player.id });
+      } else {
+        partyPlayers = upsertLobbyPlayer(partyPlayers, { id: message.player.id, name: normalizePlayerName(message.player.name), host: false, ready: false });
+        partyMessage("STATE", { players: partyPlayers }); setPartyStatus("Room is open. Share the code with your party."); renderPartyLobby();
+      }
     } else if (partyIsHost && message.type === "READY") {
       partyPlayers = upsertLobbyPlayer(partyPlayers, { id: message.playerId, ready: Boolean(message.ready) }); partyMessage("STATE", { players: partyPlayers }); renderPartyLobby();
     } else if (partyIsHost && message.type === "LEAVE") {
@@ -950,6 +954,8 @@ if (partyChannel) {
     } else if (!partyIsHost && message.type === "STATE" && Array.isArray(message.players)) {
       if (partyJoinTimer) window.clearTimeout(partyJoinTimer); partyJoinTimer = 0; partyPlayers = message.players.slice(0, 8);
       partyIsReady = Boolean(partyPlayers.find((player) => player.id === partyClientId)?.ready); renderPartyLobby(); setPartyStatus("Connected. Waiting for your party.");
+    } else if (!partyIsHost && message.type === "FULL" && message.targetId === partyClientId) {
+      clearPartyRoom("That room is full. A room can hold up to eight players.");
     } else if (!partyIsHost && message.type === "CLOSE") clearPartyRoom("The host closed this room.");
   });
 }
