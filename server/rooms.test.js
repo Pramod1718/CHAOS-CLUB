@@ -212,3 +212,24 @@ test("speed pickup collection is rejected when player is too far away", async ()
   send(host, { type: "COLLECT_PICKUP", pickupId: pickup.pickupId });
   assert.equal(hostSocket.messages.some((message) => message.type === "PICKUP_COLLECTED"), false);
 });
+
+
+test("Don't Fall tile waves use identical server-selected tiles for every player", async () => {
+  const manager = createRoomManager({ codeFactory: () => "TILES1", countdownMs: 0, matchDurationMs: 7000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "TILES1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  await new Promise((resolve) => setTimeout(resolve, 2700));
+  const hostWave = last(hostSocket, "TILE_WAVE");
+  const guestWave = last(guestSocket, "TILE_WAVE");
+  assert.ok(hostWave);
+  assert.deepEqual(guestWave, hostWave);
+  assert.equal(hostWave.wave, 1);
+  assert.ok(hostWave.tileIds.length >= 4 && hostWave.tileIds.length <= 5);
+  assert.equal(new Set(hostWave.tileIds).size, hostWave.tileIds.length);
+  assert.ok(hostWave.tileIds.every((id) => Number.isInteger(id) && id >= 0 && id < 49));
+  assert.equal(hostWave.warningAt - hostWave.spawnAt, 900);
+});
