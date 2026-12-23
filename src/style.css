@@ -287,3 +287,44 @@ button { font: inherit; }
 @media (max-width: 760px) {
   .sound-button { padding: 8px 9px; font-size: 7px; letter-spacing: .5px; }
 }
+
+
+/* Round start countdown */
+.countdown-overlay {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  color: #fff;
+  background: #24476635;
+  text-shadow: 0 5px 18px #1b385b70;
+  pointer-events: none;
+}
+.countdown-overlay[hidden] { display: none; }
+.countdown-overlay strong {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: clamp(112px, 22vw, 190px);
+  font-weight: 800;
+  line-height: .9;
+  animation: countdown-pop 420ms cubic-bezier(.2,.8,.2,1) both;
+}
+.countdown-overlay span {
+  padding: 7px 13px;
+  border: 2px solid #ffffffc9;
+  border-radius: 30px;
+  color: #28415e;
+  background: #fffdf0e8;
+  font-size: 10px;
+  font-weight: 1000;
+  letter-spacing: 2px;
+}
+@keyframes countdown-pop {
+  from { opacity: 0; transform: scale(.68) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .countdown-overlay strong { animation: none; }
+}
