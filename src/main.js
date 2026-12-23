@@ -1008,6 +1008,8 @@ function connectPartyServer() {
         if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
           character.position.set(message.x, message.y, message.z);
           character.rotation.y = message.rotation;
+          state.jumpHeight = message.y;
+          state.verticalVelocity = 0;
           state.velocityX = 0; state.velocityZ = 0;
         }
       }
