@@ -38,6 +38,14 @@ export function getGamepadLook(axes, axisIndex = 2, deadzone = 0.2) {
   return Math.sign(rawValue) * magnitude;
 }
 
+export function getGamepadMemoryPad(buttons) {
+  if (!buttons || typeof buttons.length !== "number") return null;
+  for (let index = 0; index < 4; index += 1) {
+    if (buttons[index + 12]?.pressed) return index;
+  }
+  return null;
+}
+
 export function getGamepadStatus(gamepad) {
   if (!gamepad?.connected) return "";
   const name = typeof gamepad.id === "string" ? gamepad.id.trim() : "";
