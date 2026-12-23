@@ -5,7 +5,7 @@ import { normalizePlayerName } from "./game/lobby.js";
 import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
-import { clearMovementKeys, shouldPauseForHiddenPage } from "./game/lifecycle.js";
+import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -1366,6 +1366,10 @@ function pauseGame() {
 
 document.addEventListener("visibilitychange", () => {
   if (shouldPauseForHiddenPage(document.hidden, state)) pauseGame();
+});
+
+window.addEventListener("blur", () => {
+  if (shouldPauseForFocusLoss(state)) pauseGame();
 });
 
 function resumeGame() {
