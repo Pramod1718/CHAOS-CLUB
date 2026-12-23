@@ -71,7 +71,7 @@ test("relays bounded player positions to other room members only during a match"
   const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
   send(host, { type: "CREATE", name: "Host" });
   send(guest, { type: "JOIN", code: "MOVE22", name: "Guest" });
-  send(host, { type: "READY", ready: true });
+  send(guest, { type: "READY", ready: true });
   send(host, { type: "START_MATCH", mode: "fall" });
   const hostId = last(hostSocket, "WELCOME").playerId;
   send(host, { type: "MOVE", x: 2.5, y: 0.4, z: -1.25, rotation: 0.7 });
