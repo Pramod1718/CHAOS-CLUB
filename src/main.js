@@ -194,6 +194,48 @@ let selectedLook = 0;
 let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
+
+const particles = [];
+const particleGeometry = new THREE.SphereGeometry(0.075, 7, 6);
+const particleColors = { mint: 0x9cf0d0, gold: 0xffd16a, coral: 0xff8b72, blue: 0x8bdcf2, white: 0xffffff };
+
+function spawnBurst(x, y, z, color = particleColors.mint, count = 12, power = 2.1) {
+  for (let i = 0; i < count; i += 1) {
+    if (particles.length >= 110) {
+      const oldest = particles.shift();
+      scene.remove(oldest.mesh);
+      oldest.material.dispose();
+    }
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false });
+    const mesh = new THREE.Mesh(particleGeometry, material);
+    mesh.position.set(x, y, z);
+    const direction = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 1.5 + 0.25, (Math.random() - 0.5) * 2).normalize();
+    mesh.scale.setScalar(0.55 + Math.random() * 0.8);
+    scene.add(mesh);
+    particles.push({ mesh, material, velocity: direction.multiplyScalar(power * (0.55 + Math.random() * 0.75)), life: 0.38 + Math.random() * 0.32, maxLife: 0.7 });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i -= 1) {
+    const particle = particles[i];
+    particle.life -= dt;
+    if (particle.life <= 0) {
+      scene.remove(particle.mesh);
+      particle.material.dispose();
+      particles.splice(i, 1);
+      continue;
+    }
+    particle.velocity.y -= 5.8 * dt;
+    particle.mesh.position.addScaledVector(particle.velocity, dt);
+    particle.mesh.rotation.x += dt * 5;
+    particle.mesh.rotation.z += dt * 4;
+    const fade = Math.max(0, particle.life / particle.maxLife);
+    particle.material.opacity = fade;
+    particle.mesh.scale.setScalar(fade * 0.8);
+  }
+}
+
 const hazardGeometry = new THREE.SphereGeometry(0.58, 20, 16);
 const hazardRingGeometry = new THREE.TorusGeometry(0.61, 0.055, 8, 24);
 const hazardRingMaterial = new THREE.MeshStandardMaterial({ color: 0xffd16a, roughness: 0.38 });
