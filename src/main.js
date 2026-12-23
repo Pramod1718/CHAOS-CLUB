@@ -1009,7 +1009,7 @@ function updateGame(dt) {
     if (pickups.length < 5) spawnPickup();
     updatePickups(dt);
   }
-  if (remaining <= 0 && !state.falling) finishGame(true);
+  if (remaining <= 0 && !state.falling) finishGame(state.mode !== "speed" || state.pickupsCollected >= 12);
   updateMatchFeedback();
 }
 
