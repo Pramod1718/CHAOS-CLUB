@@ -658,7 +658,10 @@ function finishGame(won) {
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
   const previousAchievements = new Set(getUnlockedAchievementIds(progression));
   const xpEarned = calculateRoundXp(survived, won);
-  progression.xp += xpEarned;
+  const dailyResult = applyDailyResult(dailyChallenge, dailyState, { survivedSeconds: survived, won });
+  dailyState = dailyResult.state;
+  saveDailyState();
+  progression.xp += xpEarned + dailyResult.reward;
   progression.roundsPlayed += 1;
   if (won) progression.wins += 1;
   progression.bestSurvival = Math.max(progression.bestSurvival, survived);
@@ -666,7 +669,7 @@ function finishGame(won) {
     .filter((id) => !previousAchievements.has(id));
   saveProgress();
   syncProgressUI();
-syncDailyUI();
+  syncDailyUI();
   state.bestTime = Math.max(state.bestTime, survived);
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
