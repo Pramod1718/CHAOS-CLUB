@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { createRoomCode, normalizePlayerName } from "../src/game/lobby.js";
 
 export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode } = {}) {
@@ -83,7 +83,9 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           const allowedModes = new Set(["fall", "dodge", "speed", "freeze", "memory", "loot"]);
           const mode = allowedModes.has(message.mode) ? message.mode : "fall";
           room.matchActive = true;
-          for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode });
+          room.matchSeed = randomInt(1, 0x7fffffff);
+          room.startAt = Date.now() + 5000;
+          for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
           return;
         }
         if (message.type === "MOVE") {
