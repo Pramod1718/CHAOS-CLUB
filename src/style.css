@@ -494,8 +494,8 @@ button { font: inherit; }
 }
 \n\n/* Daily rotating challenge */\n.daily-card { margin: 10px auto 0; padding: 9px 12px; border: 1px solid #f1d8a8; border-radius: 11px; background: linear-gradient(120deg, #fff8e8, #fffdf6); text-align: left; }\n.daily-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }\n.daily-card-heading span { color: #9a7950; font-size: 7px; font-weight: 1000; letter-spacing: 1.1px; }\n.daily-card-heading strong { color: #b17a2d; font-size: 9px; }\n.daily-card > b { display: block; margin-top: 5px; color: #465e75; font-size: 10px; letter-spacing: .4px; }\n.daily-card p { margin: 3px 0; color: #7b8fa2; font-size: 8px; font-weight: 800; line-height: 1.35; }\n.daily-card small { color: #397d69; font-size: 8px; font-weight: 1000; letter-spacing: .6px; }\n@media (max-width: 440px) { .daily-card { margin-top: 7px; padding: 7px 10px; } }\n
 
-/* Three-mode mini-game picker */
-.mode-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Four-mode mini-game picker */
+.mode-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mode-option { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 4px; }
 .mode-option strong { grid-row: auto; width: 25px; height: 25px; }
 .mode-option small { min-height: 20px; }
