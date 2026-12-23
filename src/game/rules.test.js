@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds, isFreezeInputViolation, getFreezeDuration, getNextFreezeDelay } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -76,4 +76,18 @@ test("achievements unlock from persistent career milestones", () => {
   assert.deepEqual(getUnlockedAchievementIds({ roundsPlayed: 5, wins: 3, bestSurvival: 45, xp: 100 }), [
     "first-finish", "club-regular", "triple-champ", "full-run", "xp-collector"
   ]);
+});
+
+
+test("freeze input detection ignores tiny drift but catches deliberate movement", () => {
+  assert.equal(isFreezeInputViolation(0.05, 0.04), false);
+  assert.equal(isFreezeInputViolation(0.8, 0), true);
+  assert.equal(isFreezeInputViolation(0, -1), true);
+});
+
+test("freeze intervals stay within their intended ranges", () => {
+  assert.equal(getFreezeDuration(() => 0), 1.3);
+  assert.equal(getFreezeDuration(() => 1), 2.2);
+  assert.equal(getNextFreezeDelay(() => 0), 2.8);
+  assert.equal(getNextFreezeDelay(() => 1), 5);
 });
