@@ -99,4 +99,4 @@ Networked **Speed Madness** rooms now receive server-created golden orbs. All pl
 
 ## Shared Don't Fall tile waves
 
-In networked **Don't Fall!** rooms, the server selects each wave's tile IDs and broadcasts one shared warning event with the same wave number and warning timestamp to every player. Clients use that timestamp to align the warning and disappearance animation despite small message delays. Solo rounds continue to select tiles locally. Falling and survival outcomes are still evaluated on each client, so full server-authoritative round results remain future work.
+In networked **Don't Fall!** rooms, the server selects each wave's tile IDs and broadcasts one shared warning event with the same wave number and warning timestamp to every player. Clients use that timestamp to align the warning and disappearance animation despite small message delays. Tile recovery is aligned to the original drop time as well, including when an event arrives late. Solo rounds continue to select tiles locally. Falling and survival outcomes are still evaluated on each client, so full server-authoritative round results remain future work.
