@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createRoomCode, normalizePlayerName } from "../src/game/lobby.js";
 
-export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode, countdownMs = 5000, matchDurationMs = 45000 } = {}) {
+export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode, countdownMs = 5000, matchDurationMs = 45000, freezeMoveDurationMs = null, freezeDurationMs = null } = {}) {
   const rooms = new Map();
   const clients = new Map();
 
@@ -103,7 +103,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
       const event = { signal, phase: room.freezePhase, startAt, durationMs };
       for (const id of room.players.keys()) send(clients.get(id), "FREEZE_SIGNAL", event);
       const nextSignal = signal === "MOVE" ? "FREEZE" : "MOVE";
-      const nextDuration = nextSignal === "FREEZE" ? randomInt(1300, 2201) : randomInt(2800, 5001);
+      const nextDuration = nextSignal === "FREEZE" ? (freezeDurationMs ?? randomInt(1300, 2201)) : (freezeMoveDurationMs ?? randomInt(2800, 5001));
       scheduleFreezePhase(room, nextSignal, startAt + durationMs, nextDuration);
     }, Math.max(0, startAt - Date.now()));
     room.eventTimers ??= new Set();
@@ -249,7 +249,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           if (mode === "fall") scheduleTileWave(room, room.startAt + 2600);
           if (mode === "dodge") scheduleHazard(room, room.startAt + 950);
           if (mode === "speed") for (let index = 0; index < 5; index += 1) schedulePickup(room, room.startAt + 150 + index * 100);
-          if (mode === "freeze") scheduleFreezePhase(room, "MOVE", room.startAt, randomInt(2800, 5001));
+          if (mode === "freeze") scheduleFreezePhase(room, "MOVE", room.startAt, freezeMoveDurationMs ?? randomInt(2800, 5001));
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
           if (room.matchTimer) clearTimeout(room.matchTimer);
           room.matchTimer = setTimeout(() => {
