@@ -59,3 +59,17 @@ export function isHazardCollision(playerX, playerZ, playerHeight, hazardX, hazar
   if (playerHeight > 0.95) return false;
   return Math.hypot(playerX - hazardX, playerZ - hazardZ) < 0.58 + hazardRadius;
 }
+
+
+export function calculateRoundXp(survivedSeconds, won) {
+  const survivalXp = Math.max(5, Math.floor(Math.max(0, survivedSeconds) / 3) + 5);
+  return survivalXp + (won ? 10 : 0);
+}
+
+export function getUnlockedColorIds(xp) {
+  return [
+    "coral", "blue", "purple", "lime",
+    ...(xp >= 35 ? ["gold"] : []),
+    ...(xp >= 75 ? ["mint"] : [])
+  ];
+}
