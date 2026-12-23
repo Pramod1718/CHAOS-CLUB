@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createRoomCode, normalizePlayerName } from "../src/game/lobby.js";
 
-export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode } = {}) {
+export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode, countdownMs = 5000, matchDurationMs = 45000 } = {}) {
   const rooms = new Map();
   const clients = new Map();
 
@@ -26,6 +26,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     if (!room) return;
     if (room.hostId === client.id && closeHostRoom) {
       room.matchActive = false;
+      if (room.matchTimer) clearTimeout(room.matchTimer);
       rooms.delete(room.code);
       for (const id of room.players.keys()) {
         const member = clients.get(id);
@@ -88,8 +89,17 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
           }
           room.matchSeed = randomInt(1, 0x7fffffff);
-          room.startAt = Date.now() + 5000;
+          room.matchMode = mode;
+          room.startAt = Date.now() + countdownMs;
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
+          if (room.matchTimer) clearTimeout(room.matchTimer);
+          room.matchTimer = setTimeout(() => {
+            if (rooms.get(room.code) !== room || !room.matchActive) return;
+            room.matchActive = false;
+            room.matchTimer = null;
+            for (const id of room.players.keys()) send(clients.get(id), "MATCH_TIME_UP", { mode: room.matchMode });
+          }, Math.max(0, room.startAt + matchDurationMs - Date.now()));
+          room.matchTimer.unref?.();
           return;
         }
         if (message.type === "MOVE") {
