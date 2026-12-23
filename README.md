@@ -105,3 +105,30 @@ In networked **Don't Fall!** rooms, the server selects each wave's tile IDs and 
 ## Server-authoritative Freeze!
 
 Networked **Freeze!** matches now receive synchronized MOVE and FREEZE signals from the room server, including a shared phase number, start timestamp, and duration. The server alternates randomized movement and freeze windows for every player. When a FREEZE phase begins, it records each remaining player's accepted position. Movement beyond the small allowed tolerance, including jumping or dashing, causes server-confirmed elimination. The server broadcasts eliminations and the same winner list to everyone, ending the match when one or fewer players remain or when the shared round clock expires. Solo Freeze! continues to use its local signal and input checks.
+
+
+## CrazyGames HTML5 submission preparation
+
+The Vite build is configured for relative asset paths so it can run from CrazyGames' game-specific iframe URL. The CrazyGames HTML5 SDK v3 is loaded before the game module and initialized safely when the platform is available.
+
+Implemented platform hooks:
+
+- Gameplay starts when the round countdown reaches GO, stops on pause, round end, or return to menu, and starts again on resume.
+- The CrazyGames `muteAudio` setting takes priority over the in-game sound toggle.
+- Wins can trigger the platform's optional `happytime()` celebration.
+- When the CrazyGames Data module is enabled in the Developer Portal, existing local progression is migrated once and future XP/daily challenge saves use that module. If Progress Save is not enabled, the game safely falls back to browser storage.
+- Online Party Lobby is hidden in production builds unless `VITE_PARTY_SERVER_URL` is configured. Local development still uses the local port 3001 lobby server. The current game does not include a publicly hosted multiplayer backend, so the CrazyGames build is a playable solo arcade game until a secure WebSocket endpoint is provisioned.
+
+### Build the upload package
+
+1. Run `npm install`.
+2. Run `npm test`.
+3. Run `npm run build`.
+4. Zip the **contents of the `dist` folder**, not the outer project folder. The ZIP must have `index.html` at its root.
+5. Upload the ZIP through the CrazyGames Developer Portal and test it in the platform Preview / QA tool before submitting for review.
+
+For Full Launch, enable the CrazyGames Progress Save option because the game uses the SDK Data module. Review the portal's QA results and current SDK requirements before requesting Full Launch. This repository change does not submit the game, guarantee acceptance, or enable ad monetization. Ads are not currently requested by the game.
+
+### Optional online party server
+
+To show the Party Lobby in a production build, configure `VITE_PARTY_SERVER_URL` to a publicly reachable secure WebSocket URL beginning with `wss://`, then rebuild. Do not use the local `:3001` URL in a hosted game. The server must be hosted separately and tested with multiple browsers before enabling the button.
