@@ -53,3 +53,8 @@ The game creates its own short arcade sound effects with the Web Audio API, so n
 - `npm run build` creates the production bundle.
 
 This is currently a local single-player prototype. Online multiplayer, rooms, accounts, matchmaking, leaderboards, and persistent progression are not implemented.
+
+
+## Local progression
+
+Completed rounds award Club XP based on survival time, with a bonus for winning. GOLD unlocks at 35 XP and MINT unlocks at 75 XP. XP is stored locally in the current browser using localStorage, so it stays on that device and is not synced to an account or other devices. The original four suit colours remain available from the start.
