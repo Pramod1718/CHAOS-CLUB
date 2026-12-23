@@ -774,6 +774,7 @@ function spawnHazard(sharedEvent = null) {
   audio.play("hazard");
 }
 
+let partyCollisionPending = false;
 function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i -= 1) {
     const hazard = hazards[i];
@@ -799,6 +800,14 @@ function updateHazards(dt) {
       continue;
     }
     if (isHazardCollision(character.position.x, character.position.z, state.jumpHeight, hazard.mesh.position.x, hazard.mesh.position.z)) {
+      if (partyRoomCode) {
+        if (!partyCollisionPending) {
+          partyCollisionPending = true;
+          spawnBurst(character.position.x, 0.7, character.position.z, particleColors.coral, 22, 3.1);
+          statusValue.textContent = "HIT! CHECKING RESULT...";
+        }
+        return;
+      }
       spawnBurst(character.position.x, 0.7, character.position.z, particleColors.coral, 22, 3.1);
       finishGame(false);
       return;
@@ -1056,11 +1065,15 @@ function connectPartyServer() {
         state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
         finishGame(message.winnerId === partyClientId);
       }
-      else if (message.type === "PLAYER_ELIMINATED" && state.running && state.mode === "fall" && message.playerId === partyClientId) {
-        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
-        finishGame(false);
+      else if (message.type === "PLAYER_ELIMINATED" && state.running && (state.mode === "fall" || state.mode === "dodge")) {
+        if (message.playerId === partyClientId) {
+          state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+          finishGame(false);
+        } else if (state.mode === "dodge") {
+          statusValue.textContent = "A PLAYER WAS HIT! KEEP DODGING";
+        }
       }
-      else if (message.type === "MATCH_RESULTS" && state.running && state.mode === "fall") {
+      else if (message.type === "MATCH_RESULTS" && state.running && (state.mode === "fall" || state.mode === "dodge")) {
         state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
         finishGame(Array.isArray(message.winnerIds) && message.winnerIds.includes(partyClientId));
       }
@@ -1189,6 +1202,7 @@ function startGame({ startAt, seed } = {}) {
   pauseButton.textContent = "PAUSE";
   pauseButton.hidden = false;
   state.finished = false;
+  partyCollisionPending = false;
   lastPartySyncAt = 0;
   hideOverlay();
   if (state.mode === "memory") {
