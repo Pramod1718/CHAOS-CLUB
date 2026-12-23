@@ -479,6 +479,7 @@ const state = {
   nextWaveAt: WAVE_INTERVAL,
   wave: 0,
   cameraYaw: 0,
+  cameraPitch: 0,
   move: { x: 0, y: 0 },
   velocityX: 0,
   velocityZ: 0,
@@ -1601,10 +1602,11 @@ function updateCamera(dt) {
   }
   const distance = window.matchMedia("(max-width: 700px)").matches ? 9.6 : 10.2;
   const height = window.matchMedia("(max-width: 700px)").matches ? 7.0 : 6.6;
+  const horizontalDistance = Math.cos(state.cameraPitch) * distance;
   cameraDesired.set(
-    character.position.x - Math.sin(state.cameraYaw) * distance,
-    character.position.y + height,
-    character.position.z - Math.cos(state.cameraYaw) * distance
+    character.position.x - Math.sin(state.cameraYaw) * horizontalDistance,
+    character.position.y + height + Math.sin(state.cameraPitch) * distance,
+    character.position.z - Math.cos(state.cameraYaw) * horizontalDistance
   );
   camera.position.lerp(cameraDesired, 1 - Math.exp(-5.5 * dt));
   cameraTarget.set(character.position.x, character.position.y + 1.05, character.position.z);
@@ -1840,7 +1842,8 @@ function render() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
   if (state.running && !state.paused && gamepad) {
-    state.cameraYaw -= getGamepadLook(gamepad.axes) * dt * 2.4;
+    state.cameraYaw -= getGamepadLook(gamepad.axes, 2) * dt * 2.4;
+    state.cameraPitch = THREE.MathUtils.clamp(state.cameraPitch - getGamepadLook(gamepad.axes, 3) * dt * 1.4, -0.2, 0.28);
   }
   updateGame(dt);
   updateMatchFeedback();
