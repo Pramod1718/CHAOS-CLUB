@@ -41,6 +41,8 @@ button { font: inherit; }
 .hud-card strong { color: #203451; font-family: 'Baloo 2', sans-serif; font-size: 29px; line-height: 1.05; }
 .wave-card strong { color: #e7775e; }
 .hud-tip { margin: 6px auto 0; padding: 8px 14px; border: 2px solid #ffffffc9; border-radius: 30px; color: #36516d; background: #ffffffc9; font-size: 10px; font-weight: 1000; letter-spacing: 1.3px; text-align: center; }
+.gamepad-status { position: absolute; top: 43px; right: 0; max-width: min(260px, 48vw); overflow: hidden; padding: 5px 9px; border: 1px solid #ffffffd9; border-radius: 9px; color: #36516d; background: #ffffffdf; box-shadow: 0 2px 7px #24445b20; font-size: 8px; font-weight: 1000; letter-spacing: .7px; text-overflow: ellipsis; white-space: nowrap; }
+.gamepad-status[hidden] { display: none; }
 
 .screen-overlay { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; padding: 24px; background: #23405b35; backdrop-filter: blur(3px); transition: opacity 220ms ease, visibility 220ms ease; }
 .screen-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
