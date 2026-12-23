@@ -37,3 +37,31 @@ export function getGamepadLook(axes, axisIndex = 2, deadzone = 0.2) {
   const magnitude = Math.min(1, (Math.abs(rawValue) - deadzone) / (1 - deadzone));
   return Math.sign(rawValue) * magnitude;
 }
+
+export function requestGamepadRumble(gamepad, effect = {}) {
+  if (!gamepad || typeof effect !== "object") return false;
+  const duration = Math.max(0, Math.min(500, Number(effect.duration) || 0));
+  const strongMagnitude = Math.max(0, Math.min(1, Number(effect.strongMagnitude) || 0));
+  const weakMagnitude = Math.max(0, Math.min(1, Number(effect.weakMagnitude) || 0));
+  if (!duration || (!strongMagnitude && !weakMagnitude)) return false;
+
+  try {
+    let result;
+    if (typeof gamepad.vibrationActuator?.playEffect === "function") {
+      result = gamepad.vibrationActuator.playEffect("dual-rumble", {
+        duration,
+        strongMagnitude,
+        weakMagnitude,
+        startDelay: 0
+      });
+    } else if (typeof gamepad.hapticActuators?.[0]?.pulse === "function") {
+      result = gamepad.hapticActuators[0].pulse(Math.max(strongMagnitude, weakMagnitude), duration);
+    } else {
+      return false;
+    }
+    Promise.resolve(result).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
