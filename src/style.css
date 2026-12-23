@@ -1,7 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@600;700;800;900;1000&display=swap');
-
 :root {
-  font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+  font-family: ui-rounded, system-ui, sans-serif;
   color: #203451;
   background: #e6f8fb;
   font-synthesis: none;
@@ -28,7 +26,7 @@ button { font: inherit; }
 .topbar, .footer { display: flex; align-items: center; justify-content: space-between; width: min(1440px, 100%); margin-inline: auto; }
 .topbar { height: 52px; flex: 0 0 52px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-size: 16px; font-weight: 1000; letter-spacing: 1.8px; }
-.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border: 3px solid #fff; border-radius: 13px; color: #fff; background: #ff896d; font-family: 'Baloo 2', sans-serif; font-size: 23px; font-weight: 800; box-shadow: 0 4px 0 #dc6e5c; }
+.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border: 3px solid #fff; border-radius: 13px; color: #fff; background: #ff896d; font-family: ui-rounded, system-ui, sans-serif; font-size: 23px; font-weight: 800; box-shadow: 0 4px 0 #dc6e5c; }
 .topbar-right { display: flex; align-items: center; gap: 9px; color: #53718b; font-size: 10px; font-weight: 1000; letter-spacing: 1.6px; }
 .online-dot { width: 8px; height: 8px; border-radius: 50%; background: #5fca91; box-shadow: 0 0 0 4px #5fca9125; }
 .game-number { margin-left: 8px; padding: 7px 11px; border-radius: 9px; color: #fff; background: #425f85; }
