@@ -26,7 +26,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     if (!room) return;
     if (room.hostId === client.id && closeHostRoom) {
       room.matchActive = false;
-      if (room.matchTimer) clearTimeout(room.matchTimer);
+      clearRoomTimers(room);
       rooms.delete(room.code);
       for (const id of room.players.keys()) {
         const member = clients.get(id);
@@ -38,6 +38,31 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     room.players.delete(client.id);
     if (!room.players.size) rooms.delete(room.code);
     else broadcast(room);
+  }
+  function clearRoomTimers(room) {
+    if (room.matchTimer) clearTimeout(room.matchTimer);
+    room.matchTimer = null;
+    for (const timer of room.eventTimers ?? []) clearTimeout(timer);
+    if (room.eventTimers) room.eventTimers.clear();
+  }
+  function scheduleHazard(room, spawnAt) {
+    const delay = Math.max(0, spawnAt - Date.now());
+    const timer = setTimeout(() => {
+      room.eventTimers?.delete(timer);
+      if (rooms.get(room.code) !== room || !room.matchActive || room.matchMode !== "dodge") return;
+      const elapsed = Math.max(0, Date.now() - room.startAt - 950);
+      const axis = randomInt(0, 2) === 0 ? "x" : "z";
+      const lane = (randomInt(0, 7) - 3) * 1.12;
+      const fromNegative = randomInt(0, 2) === 0;
+      const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, elapsed / 18000));
+      const event = { hazardId: ++room.hazardSequence, axis, lane, fromNegative, speed, spawnAt };
+      for (const id of room.players.keys()) send(clients.get(id), "HAZARD_SPAWN", event);
+      const nextAt = spawnAt + Math.max(620, 1180 - elapsed * 0.006);
+      if (nextAt < room.startAt + matchDurationMs) scheduleHazard(room, nextAt);
+    }, delay);
+    room.eventTimers ??= new Set();
+    room.eventTimers.add(timer);
+    timer.unref?.();
   }
   function connect(socket) {
     const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
@@ -84,6 +109,9 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           const allowedModes = new Set(["fall", "dodge", "speed", "freeze", "memory", "loot"]);
           const mode = allowedModes.has(message.mode) ? message.mode : "fall";
           room.matchActive = true;
+          clearRoomTimers(room);
+          room.eventTimers = new Set();
+          room.hazardSequence = 0;
           for (const memberId of room.players.keys()) {
             const member = clients.get(memberId);
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
@@ -91,12 +119,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.matchSeed = randomInt(1, 0x7fffffff);
           room.matchMode = mode;
           room.startAt = Date.now() + countdownMs;
+          if (mode === "dodge") scheduleHazard(room, room.startAt + 950);
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
           if (room.matchTimer) clearTimeout(room.matchTimer);
           room.matchTimer = setTimeout(() => {
             if (rooms.get(room.code) !== room || !room.matchActive) return;
             room.matchActive = false;
-            room.matchTimer = null;
+            clearRoomTimers(room);
             for (const id of room.players.keys()) send(clients.get(id), "MATCH_TIME_UP", { mode: room.matchMode });
           }, Math.max(0, room.startAt + matchDurationMs - Date.now()));
           room.matchTimer.unref?.();
