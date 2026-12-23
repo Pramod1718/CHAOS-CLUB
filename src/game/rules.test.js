@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds, isFreezeInputViolation, getFreezeDuration, getNextFreezeDelay } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds, isFreezeInputViolation, getFreezeDuration, getNextFreezeDelay, createMemorySequence, evaluateMemoryTap } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -90,4 +90,18 @@ test("freeze intervals stay within their intended ranges", () => {
   assert.equal(getFreezeDuration(() => 1), 2.2);
   assert.equal(getNextFreezeDelay(() => 0), 2.8);
   assert.equal(getNextFreezeDelay(() => 1), 5);
+});
+
+
+test("memory sequences contain the requested number of four-pad values", () => {
+  assert.deepEqual(createMemorySequence(4, () => 0), [0, 0, 0, 0]);
+  assert.deepEqual(createMemorySequence(3, () => 0.99), [3, 3, 3]);
+  assert.equal(createMemorySequence(6, () => 0.5).length, 6);
+});
+
+test("memory input advances only when the selected pad matches", () => {
+  const sequence = [2, 0, 3];
+  assert.deepEqual(evaluateMemoryTap(sequence, 0, 2), { correct: true, complete: false, nextIndex: 1 });
+  assert.deepEqual(evaluateMemoryTap(sequence, 1, 1), { correct: false, complete: false, nextIndex: 1 });
+  assert.deepEqual(evaluateMemoryTap(sequence, 2, 3), { correct: true, complete: true, nextIndex: 3 });
 });
