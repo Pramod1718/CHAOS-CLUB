@@ -168,6 +168,7 @@ test("broadcasts the same server-scheduled hazard to every player in Dodge Every
   assert.deepEqual(guestEvent, hostEvent);
   assert.equal(hostEvent.hazardId, 1);
   assert.ok(["x", "z"].includes(hostEvent.axis));
-  assert.ok(Number.isFinite(hostEvent.lane));
+  assert.ok(Number.isInteger(hostEvent.laneIndex));
+  assert.ok(hostEvent.laneIndex >= -3 && hostEvent.laneIndex <= 3);
   assert.ok(Number.isFinite(hostEvent.speed));
 });
