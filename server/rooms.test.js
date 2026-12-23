@@ -133,3 +133,21 @@ test("rejects out-of-arena positions and normalizes accepted facing angles", () 
   assert.ok(last(guestSocket, "PLAYER_MOVE").rotation <= Math.PI);
   assert.ok(last(guestSocket, "PLAYER_MOVE").rotation >= -Math.PI);
 });
+
+
+test("server ends the match once its shared round clock expires", async () => {
+  const manager = createRoomManager({ codeFactory: () => "CLOCK1", countdownMs: 0, matchDurationMs: 25 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "CLOCK1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "speed" });
+  assert.equal(last(hostSocket, "MATCH_START").mode, "speed");
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  assert.equal(last(hostSocket, "MATCH_TIME_UP").mode, "speed");
+  assert.equal(last(guestSocket, "MATCH_TIME_UP").mode, "speed");
+  const priorMoves = guestSocket.messages.filter((message) => message.type === "PLAYER_MOVE").length;
+  send(host, { type: "MOVE", x: 0.5, y: 0, z: 0, rotation: 0 });
+  assert.equal(guestSocket.messages.filter((message) => message.type === "PLAYER_MOVE").length, priorMoves);
+});
