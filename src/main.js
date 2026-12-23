@@ -2,6 +2,7 @@ import * as THREE from "three";
 import "./style.css";
 import { createToyCharacter, animateToyCharacter } from "./game/character.js";
 import { normalizePlayerName } from "./game/lobby.js";
+import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
@@ -445,6 +446,8 @@ const clock = new THREE.Clock();
 const cameraTarget = new THREE.Vector3(0, 1.2, 0);
 const cameraDesired = new THREE.Vector3();
 let elapsedTime = 0;
+let matchRandom = Math.random;
+let roundPausedAt = 0;
 
 function updateMatchFeedback() {
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
@@ -555,7 +558,7 @@ function setMode(mode) {
 }
 
 function beginMemorySequence() {
-  state.memorySequence = createMemorySequence(Math.min(8, state.memoryRound + 2));
+  state.memorySequence = createMemorySequence(Math.min(8, state.memoryRound + 2), matchRandom);
   state.memoryIndex = 0;
   state.memoryRevealIndex = 0;
   state.memoryLitPad = -1;
@@ -621,11 +624,11 @@ function clearLoot() {
 
 function spawnLoot() {
   if (lootItems.length >= 4 || state.lootScore >= 18) return;
-  const value = getLootValue();
+  const value = getLootValue(matchRandom);
   let x = 0, z = 0;
   for (let attempt = 0; attempt < 18; attempt += 1) {
-    const column = Math.floor(Math.random() * grid.columns);
-    const row = Math.floor(Math.random() * grid.rows);
+    const column = Math.floor(matchRandom() * grid.columns);
+    const row = Math.floor(matchRandom() * grid.rows);
     x = grid.minX + column * grid.stride + grid.tileSize / 2;
     z = grid.minZ + row * grid.stride + grid.tileSize / 2;
     if (Math.hypot(x - character.position.x, z - character.position.z) > 1.8 && !lootItems.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.05)) break;
@@ -646,7 +649,7 @@ function spawnLoot() {
   }
   group.position.set(x, 0.78, z);
   scene.add(group);
-  lootItems.push({ group, value, phase: Math.random() * Math.PI * 2 });
+  lootItems.push({ group, value, phase: matchRandom() * Math.PI * 2 });
 }
 
 function updateLoot(dt) {
@@ -685,8 +688,8 @@ function spawnPickup() {
   if (pickups.length >= 5 || state.pickupsCollected >= 12) return;
   let x = 0, z = 0;
   for (let attempt = 0; attempt < 16; attempt += 1) {
-    const column = Math.floor(Math.random() * grid.columns);
-    const row = Math.floor(Math.random() * grid.rows);
+    const column = Math.floor(matchRandom() * grid.columns);
+    const row = Math.floor(matchRandom() * grid.rows);
     x = grid.minX + column * grid.stride + grid.tileSize / 2;
     z = grid.minZ + row * grid.stride + grid.tileSize / 2;
     if (Math.hypot(x - character.position.x, z - character.position.z) > 2.4 && !pickups.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.2)) break;
@@ -699,7 +702,7 @@ function spawnPickup() {
   group.add(gem, ring);
   group.position.set(x, 0.85, z);
   scene.add(group);
-  pickups.push({ group, phase: Math.random() * Math.PI * 2 });
+  pickups.push({ group, phase: matchRandom() * Math.PI * 2 });
 }
 
 function updatePickups(dt) {
@@ -723,9 +726,9 @@ function updatePickups(dt) {
 }
 
 function spawnHazard() {
-  const axis = Math.random() < 0.5 ? "x" : "z";
-  const lane = (Math.floor(Math.random() * 7) - 3) * grid.stride;
-  const fromNegative = Math.random() < 0.5;
+  const axis = matchRandom() < 0.5 ? "x" : "z";
+  const lane = (Math.floor(matchRandom() * 7) - 3) * grid.stride;
+  const fromNegative = matchRandom() < 0.5;
   const start = fromNegative ? -grid.width / 2 - 1 : grid.width / 2 + 1;
   const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
   const material = new THREE.MeshStandardMaterial({ color: 0xff6e64, roughness: 0.42, metalness: 0.04, emissive: 0x8f211b, emissiveIntensity: 0.38 });
@@ -778,7 +781,7 @@ function updateHazards(dt) {
 function startWave() {
   state.wave += 1;
   waveValue.textContent = String(state.wave).padStart(2, "0");
-  const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(Math.random() * 2));
+  const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(matchRandom() * 2), matchRandom);
   for (const id of ids) setTileState(tiles[id], "warning");
   audio.play("warning");
   statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
@@ -1004,7 +1007,7 @@ function connectPartyServer() {
       else if (message.type === "MATCH_START") {
         setMode(message.mode);
         closePartyLobby();
-        startGame();
+        startGame({ startAt: message.startAt, seed: message.seed });
         partyStatus.textContent = "Match started!";
       }
       else if (message.type === "ERROR") {
@@ -1091,13 +1094,16 @@ function hideOverlay() {
   showroom.visible = false;
 }
 
-function startGame() {
+function startGame({ startAt, seed } = {}) {
   if (state.running) return;
+  matchRandom = Number.isInteger(seed) ? createSeededRandom(seed) : Math.random;
+  roundPausedAt = 0;
   pauseOverlay.hidden = true;
   state.paused = false;
   resetArena();
   state.running = true;
-  state.countdownRemaining = 3.45;
+  state.roundStartAt = Number.isFinite(startAt) ? startAt : Date.now() + 3450;
+  state.countdownRemaining = Math.max(0, (state.roundStartAt - Date.now()) / 1000);
   countdownValue.textContent = "3";
   countdownOverlay.hidden = false;
   audio.unlock();
@@ -1176,6 +1182,7 @@ function finishGame(won) {
 function pauseGame() {
   if (!state.running || state.finished || state.paused) return;
   state.paused = true;
+  roundPausedAt = Date.now();
   audio.pause();
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -1190,6 +1197,8 @@ function pauseGame() {
 function resumeGame() {
   if (!state.running || !state.paused) return;
   state.paused = false;
+  if (roundPausedAt) state.roundStartAt += Date.now() - roundPausedAt;
+  roundPausedAt = 0;
   audio.resume();
   pauseOverlay.hidden = true;
   if (state.countdownRemaining > 0) {
@@ -1399,7 +1408,7 @@ function updateGame(dt) {
     return;
   }
   if (state.countdownRemaining > 0) {
-    state.countdownRemaining = Math.max(0, state.countdownRemaining - dt);
+    state.countdownRemaining = Math.max(0, (state.roundStartAt - Date.now()) / 1000);
     if (state.countdownRemaining > 0.45) {
       countdownValue.textContent = String(Math.ceil(state.countdownRemaining - 0.45));
       countdownLabel.textContent = "GET READY";
@@ -1415,7 +1424,7 @@ function updateGame(dt) {
       return;
     }
   }
-  state.elapsed += dt * 1000;
+  state.elapsed = Math.max(0, Date.now() - state.roundStartAt);
   if (state.mode === "memory" && !state.memoryStarted) {
     state.memoryStarted = true;
     beginMemorySequence();
@@ -1439,10 +1448,10 @@ function updateGame(dt) {
       state.freezeActive = false;
       state.freezesSurvived += 1;
       statusValue.textContent = "MOVE! KEEP GOING!";
-      state.nextFreezeAt = state.elapsed + getNextFreezeDelay();
+      state.nextFreezeAt = state.elapsed + getNextFreezeDelay(matchRandom) * 1000;
     } else if (!state.freezeActive && state.elapsed >= state.nextFreezeAt) {
       state.freezeActive = true;
-      state.freezeUntil = state.elapsed + getFreezeDuration() * 1000;
+      state.freezeUntil = state.elapsed + getFreezeDuration(matchRandom) * 1000;
       state.velocityX = 0;
       state.velocityZ = 0;
       state.dashUntil = 0;
