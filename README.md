@@ -52,7 +52,7 @@ The game creates its own short arcade sound effects with the Web Audio API, so n
 - `npm test` runs the game-rule unit tests.
 - `npm run build` creates the production bundle.
 
-This is currently a local single-player prototype. Online multiplayer, rooms, accounts, matchmaking, leaderboards, and persistent progression are not implemented.
+This is a browser game prototype with a networked party lobby server. The lobby supports room creation, room codes, ready status, and up to eight players. Live gameplay synchronization, accounts, matchmaking, leaderboards, and server-saved progression are not implemented.
 
 
 ## Local progression
@@ -84,4 +84,4 @@ A UTC-date-based daily challenge rotates between completing a round, surviving a
 
 ## Party lobby preview
 
-The Party Lobby supports room creation, six-character room codes, player names, up to eight participants, ready status, and leaving a room. This first preview uses the browser BroadcastChannel API, so it only synchronizes tabs of the same site in the same browser profile. It is not internet multiplayer: invite codes cannot connect separate devices, rooms are not persistent, and gameplay is not synchronized. A dedicated realtime server and authoritative match flow are still required for online play.
+The Party Lobby now uses a dedicated Node.js WebSocket server. It supports six-character room codes, sanitized player names, up to eight participants, server-managed ready state, room closure, and disconnect cleanup. The server is authoritative for lobby membership. Gameplay movement and match state are not yet synchronized.\n\nRun `npm install`, then start the game and lobby server with `npm run dev` and `npm run server` in separate terminals. The browser connects to the lobby server on port 3001. For phones on the same Wi-Fi, open the Vite network URL and ensure the phone can reach the PC on port 3001. Public internet play requires hosting the WebSocket server with a secure `wss://` endpoint; no hosting or deployment has been performed.
