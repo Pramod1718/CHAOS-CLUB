@@ -1004,6 +1004,13 @@ function connectPartyServer() {
         setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
       } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
       else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
+      else if (message.type === "MOVE_CORRECT") {
+        if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
+          character.position.set(message.x, message.y, message.z);
+          character.rotation.y = message.rotation;
+          state.velocityX = 0; state.velocityZ = 0;
+        }
+      }
       else if (message.type === "MATCH_START") {
         setMode(message.mode);
         closePartyLobby();
