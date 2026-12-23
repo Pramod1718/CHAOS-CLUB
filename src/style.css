@@ -440,3 +440,55 @@ button { font: inherit; }
   .progress-card { margin-top: 8px; padding: 7px 10px; }
   .progress-card p { font-size: 7px; }
 }
+
+
+/* Compact career achievements */
+.achievement-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.achievement-heading span {
+  color: #6c8796;
+  font-size: 7px;
+  font-weight: 1000;
+  letter-spacing: 1px;
+}
+.achievement-heading strong {
+  color: #397d69;
+  font-size: 9px;
+  font-weight: 1000;
+}
+.achievement-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.achievement-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 19px;
+  padding: 3px 7px;
+  border: 1px solid #dce6e9;
+  border-radius: 20px;
+  color: #9aaab5;
+  background: #e9eff0;
+  font-size: 7px;
+  font-weight: 1000;
+  letter-spacing: .45px;
+  opacity: .72;
+}
+.achievement-chip.is-unlocked {
+  border-color: #b9e3ce;
+  color: #286d58;
+  background: #ddf4e7;
+  opacity: 1;
+}
+@media (max-width: 440px) {
+  .achievement-heading { margin-top: 6px; }
+  .achievement-list { gap: 4px; margin-top: 5px; }
+  .achievement-chip { min-height: 17px; padding: 2px 6px; font-size: 6px; }
+}
