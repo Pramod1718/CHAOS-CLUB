@@ -111,3 +111,16 @@ export function evaluateMemoryTap(sequence, index, tap) {
     nextIndex: correct ? index + 1 : index
   };
 }
+
+
+export function getLootValue(random = Math.random) {
+  const roll = random();
+  if (roll < 0.55) return 1;
+  if (roll < 0.85) return 3;
+  return 5;
+}
+
+export function addLootScore(score, value, target = 18) {
+  const nextScore = Math.max(0, score) + Math.max(0, value);
+  return { score: nextScore, complete: nextScore >= target };
+}
