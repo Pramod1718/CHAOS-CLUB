@@ -6,7 +6,7 @@ import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadStatus, requestGamepadRumble } from "./game/gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadMemoryPad, getGamepadStatus, requestGamepadRumble } from "./game/gamepad.js";
 import { getAvailableStorage } from "./game/storage.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
@@ -1831,6 +1831,7 @@ window.addEventListener("pointerup", () => { state.pointerDown = false; });
 window.addEventListener("pointercancel", () => { state.pointerDown = false; });
 
 let previousGamepadButtons = { jump: false, dash: false };
+let previousMemoryPad = null;
 let activeGamepad = null;
 let lastGamepadStatus = "";
 
@@ -1853,6 +1854,11 @@ function render() {
   const currentGamepadButtons = getGamepadButtons(gamepad?.buttons);
   if (currentGamepadButtons.jump && !previousGamepadButtons.jump) jump();
   if (currentGamepadButtons.dash && !previousGamepadButtons.dash) dash();
+  const currentMemoryPad = getGamepadMemoryPad(gamepad?.buttons);
+  if (currentMemoryPad !== null && currentMemoryPad !== previousMemoryPad && state.mode === "memory") {
+    handleMemoryTap(currentMemoryPad);
+  }
+  previousMemoryPad = currentMemoryPad;
   previousGamepadButtons = currentGamepadButtons;
 
   const dt = Math.min(clock.getDelta(), 0.05);
