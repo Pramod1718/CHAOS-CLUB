@@ -90,3 +90,8 @@ The Party Lobby now uses a dedicated Node.js WebSocket server. It supports six-c
 ## Shared party hazards
 
 In networked **Dodge Everything!** rooms, the server schedules each rolling hazard and broadcasts one shared lane, direction, speed, sequence ID, and spawn timestamp to every player. Clients use the timestamp to compensate for message arrival delay. Solo rounds continue to generate hazards locally. Collision detection and hazard-dodge scoring are still client-side and are not yet authoritative.
+
+
+## Shared Speed Madness pickups
+
+Networked **Speed Madness** rooms now receive server-created golden orbs. All players get the same pickup IDs and grid positions. A collection request is accepted only once and only when the server's last accepted player position is close enough to that orb. The server broadcasts the shared collection count, schedules replacements up to the 12-orb target, and declares the player who collects the twelfth orb as the winner. Solo Speed Madness remains locally simulated.
