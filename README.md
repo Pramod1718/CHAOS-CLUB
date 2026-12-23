@@ -77,3 +77,6 @@ A UTC-date-based daily challenge rotates between completing a round, surviving a
 
 
 - **Memory Mayhem:** watch a sequence of four glowing pads, then repeat it using the on-screen pads or keyboard keys 1–4. Each completed pattern adds another step, up to eight. A wrong pad ends the round; survive the 45-second timer to win.
+
+
+- **Grab the Loot:** collect floating treasure around the arena before the 45-second timer ends. Coins are worth 1 point, loot bags 3 and treasure chests 5. Reach 18 points to win. Up to four treasures appear at once.
