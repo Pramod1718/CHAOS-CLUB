@@ -43,10 +43,12 @@ test("returns null when no controller is connected", () => {
 test("right stick camera look ignores drift and scales past the deadzone", () => {
   assert.equal(getGamepadLook([0, 0, 0.1, 0]), 0);
   assert.ok(Math.abs(getGamepadLook([0, 0, 0.6, 0]) - 0.5) < 0.000001);
+  assert.ok(Math.abs(getGamepadLook([0, 0, 0, -0.6], 3) + 0.5) < 0.000001);
   assert.equal(getGamepadLook([0, 0, -1, 0]), -1);
 });
 
 test("right stick camera look handles missing or invalid axes", () => {
   assert.equal(getGamepadLook(undefined), 0);
   assert.equal(getGamepadLook([0, 0, Number.NaN, 0]), 0);
+  assert.equal(getGamepadLook([0, 0, 0, 0.8], -1), 0);
 });
