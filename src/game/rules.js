@@ -97,3 +97,17 @@ export function getFreezeDuration(random = Math.random) {
 export function getNextFreezeDelay(random = Math.random) {
   return 2.8 + random() * 2.2;
 }
+
+
+export function createMemorySequence(length, random = Math.random) {
+  return Array.from({ length: Math.max(1, length) }, () => Math.min(3, Math.floor(random() * 4)));
+}
+
+export function evaluateMemoryTap(sequence, index, tap) {
+  const correct = sequence[index] === tap;
+  return {
+    correct,
+    complete: correct && index === sequence.length - 1,
+    nextIndex: correct ? index + 1 : index
+  };
+}
