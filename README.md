@@ -31,6 +31,10 @@ Choose a mode from the start screen:
 - Mobile: virtual joystick to move, JUMP and DASH touch buttons. Use the PAUSE button to pause, resume, restart the round, or return to the menu.
 - Pause: press Escape or P on desktop, or tap PAUSE on touch devices. The timer and hazards freeze until you resume.
 
+## Round flow
+
+Each match begins with a 3-2-1-GO countdown. The 45-second survival timer and hazards start only after GO, and jump/dash inputs are locked during the countdown. The result screen reports survival time, the highest tile wave reached or hazards dodged, and the best survival time for the current page session.
+
 ## Visual effects
 
 Jumping and landing now produce small particle bursts, dashing leaves a short trail, disappearing tiles break into warm particles, and hazard collisions create an impact burst. The toy mascot leans into a dash and briefly squashes on landing. Effects use shared geometry and a capped particle pool to keep the scene lightweight.
