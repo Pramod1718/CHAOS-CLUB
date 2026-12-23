@@ -5,6 +5,7 @@ import { normalizePlayerName } from "./game/lobby.js";
 import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
+import { shouldPauseForHiddenPage } from "./game/lifecycle.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -1360,6 +1361,10 @@ function pauseGame() {
   pauseButton.textContent = "RESUME";
   statusValue.textContent = "GAME PAUSED";
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (shouldPauseForHiddenPage(document.hidden, state)) pauseGame();
+});
 
 function resumeGame() {
   if (!state.running || !state.paused) return;
