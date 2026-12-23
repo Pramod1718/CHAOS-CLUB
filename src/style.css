@@ -515,3 +515,24 @@ button { font: inherit; }
   .mode-option { grid-template-columns: auto 1fr; justify-items: start; text-align: left; gap: 2px 8px; }
   .mode-option strong { grid-row: span 2; }
 }
+
+
+/* Memory Mayhem controls */
+.memory-panel { position: absolute; z-index: 4; left: 50%; bottom: clamp(24px, 8%, 74px); width: min(340px, calc(100% - 28px)); padding: 13px 16px 11px; transform: translateX(-50%); border: 3px solid #fff; border-radius: 20px; background: #fffef0eF; box-shadow: 0 7px 0 #55738a38, 0 14px 32px #29455b25; text-align: center; }
+.memory-panel[hidden] { display: none !important; }
+.memory-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; color: #28415e; font-size: 10px; font-weight: 1000; letter-spacing: 1px; }
+.memory-heading span { color: #71879a; font-size: 8px; }
+.memory-pads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.memory-pad { min-height: 62px; border: 3px solid #fff; border-radius: 14px; color: #203451; box-shadow: 0 4px 0 #28445b2c; font-family: 'Baloo 2', sans-serif; font-size: 23px; font-weight: 800; cursor: pointer; transition: filter 100ms ease, transform 100ms ease, box-shadow 100ms ease; }
+.memory-pad:disabled { cursor: default; opacity: .88; }
+.memory-pad-0 { background: #ff9b83; }
+.memory-pad-1 { background: #ffd66e; }
+.memory-pad-2 { background: #8bd7bd; }
+.memory-pad-3 { background: #9db9f2; }
+.memory-pad.is-lit, .memory-pad.is-tapped { filter: brightness(1.25) saturate(1.15); transform: translateY(-2px) scale(1.025); box-shadow: 0 0 0 4px #ffffff, 0 5px 0 #28445b36, 0 0 20px #fff; }
+.memory-hint { display: block; margin-top: 8px; color: #8295a5; font-size: 7px; font-weight: 1000; letter-spacing: 1.2px; }
+.game-shell.memory-mode .mobile-controls { display: none !important; }
+@media (max-width: 560px) {
+  .memory-panel { bottom: max(16px, env(safe-area-inset-bottom)); width: min(300px, calc(100% - 24px)); padding: 10px 12px; }
+  .memory-pad { min-height: 56px; }
+}
