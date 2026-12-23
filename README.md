@@ -80,3 +80,8 @@ A UTC-date-based daily challenge rotates between completing a round, surviving a
 
 
 - **Grab the Loot:** collect floating treasure around the arena before the 45-second timer ends. Coins are worth 1 point, loot bags 3 and treasure chests 5. Reach 18 points to win. Up to four treasures appear at once.
+
+
+## Party lobby preview
+
+The Party Lobby supports room creation, six-character room codes, player names, up to eight participants, ready status, and leaving a room. This first preview uses the browser BroadcastChannel API, so it only synchronizes tabs of the same site in the same browser profile. It is not internet multiplayer: invite codes cannot connect separate devices, rooms are not persistent, and gameplay is not synchronized. A dedicated realtime server and authoritative match flow are still required for online play.
