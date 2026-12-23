@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement, getGamepadButtons } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -28,4 +28,14 @@ test("maps standard gamepad A and B buttons to jump and dash", () => {
 
 test("returns released actions when the controller is disconnected", () => {
   assert.deepEqual(getGamepadButtons(undefined), { jump: false, dash: false });
+});
+
+test("selects the first connected controller even when an earlier slot is empty", () => {
+  const controller = { connected: true, axes: [0.4, 0.2] };
+  assert.equal(getConnectedGamepad([null, controller]), controller);
+});
+
+test("returns null when no controller is connected", () => {
+  assert.equal(getConnectedGamepad([null, { connected: false }]), null);
+  assert.equal(getConnectedGamepad(undefined), null);
 });
