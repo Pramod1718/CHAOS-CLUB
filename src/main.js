@@ -6,7 +6,7 @@ import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, requestGamepadRumble } from "./game/gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadStatus, requestGamepadRumble } from "./game/gamepad.js";
 import { getAvailableStorage } from "./game/storage.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
@@ -49,6 +49,7 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
 const pauseButton = document.querySelector("#pause-button");
+const gamepadStatus = document.querySelector("#gamepad-status");
 const soundButton = document.querySelector("#sound-button");
 const audio = createAudioSystem();
 let crazyGamesBridge = null;
@@ -1831,6 +1832,7 @@ window.addEventListener("pointercancel", () => { state.pointerDown = false; });
 
 let previousGamepadButtons = { jump: false, dash: false };
 let activeGamepad = null;
+let lastGamepadStatus = "";
 
 window.addEventListener("gamepadconnected", () => {
   previousGamepadButtons = { jump: false, dash: false };
@@ -1842,6 +1844,12 @@ window.addEventListener("gamepaddisconnected", () => {
 function render() {
   const gamepad = getConnectedGamepad(navigator.getGamepads?.());
   activeGamepad = gamepad;
+  const nextGamepadStatus = getGamepadStatus(gamepad);
+  if (nextGamepadStatus !== lastGamepadStatus) {
+    gamepadStatus.textContent = nextGamepadStatus;
+    gamepadStatus.hidden = !nextGamepadStatus;
+    lastGamepadStatus = nextGamepadStatus;
+  }
   const currentGamepadButtons = getGamepadButtons(gamepad?.buttons);
   if (currentGamepadButtons.jump && !previousGamepadButtons.jump) jump();
   if (currentGamepadButtons.dash && !previousGamepadButtons.dash) dash();
