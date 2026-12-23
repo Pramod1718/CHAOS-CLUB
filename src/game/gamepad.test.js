@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, requestGamepadRumble } from "./gamepad.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadStatus, requestGamepadRumble } from "./gamepad.js";
 
 test("returns neutral movement when the controller is missing", () => {
   assert.deepEqual(getGamepadMovement(undefined), { x: 0, y: 0 });
@@ -70,4 +70,11 @@ test("supports the older pulse actuator and safely handles unsupported controlle
 
 test("returns false for empty rumble requests", () => {
   assert.equal(requestGamepadRumble({ vibrationActuator: { playEffect() {} } }, { duration: 0, strongMagnitude: 0 }), false);
+});
+
+test("shows a connected controller name and hides disconnected controllers", () => {
+  assert.equal(getGamepadStatus({ connected: true, id: "Wireless Gamepad" }), "CONTROLLER: Wireless Gamepad");
+  assert.equal(getGamepadStatus({ connected: true }), "CONTROLLER CONNECTED");
+  assert.equal(getGamepadStatus({ connected: false, id: "Wireless Gamepad" }), "");
+  assert.equal(getGamepadStatus(null), "");
 });
