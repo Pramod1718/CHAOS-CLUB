@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createRoomCode, normalizePlayerName } from "../src/game/lobby.js";
 
 export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode } = {}) {
@@ -38,14 +38,12 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     else broadcast(room);
   }
   function connect(socket) {
-    const client = { id: randomUUID(), socket, roomCode: "", lastMessageAt: 0 };
+    const client = { id: randomUUID(), socket, roomCode: "" };
     clients.set(client.id, client);
     send(client, "WELCOME", { playerId: client.id });
     return {
       client,
       receive(raw) {
-        if (Date.now() - client.lastMessageAt < 80) return send(client, "ERROR", { message: "Please slow down." });
-        client.lastMessageAt = Date.now();
         let message;
         try { message = JSON.parse(String(raw)); } catch { return send(client, "ERROR", { message: "Invalid message." }); }
         if (!message || typeof message !== "object" || Array.isArray(message)) return;
