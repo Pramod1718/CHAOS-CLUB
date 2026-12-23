@@ -142,6 +142,7 @@ scene.fog = new THREE.Fog(0x8bdcf2, 24, 58);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
 camera.position.set(0, 8.2, 10.8);
 
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
 renderer.shadowMap.enabled = true;
@@ -379,6 +380,7 @@ const particleGeometry = new THREE.SphereGeometry(0.075, 7, 6);
 const particleColors = { mint: 0x9cf0d0, gold: 0xffd16a, coral: 0xff8b72, blue: 0x8bdcf2, white: 0xffffff };
 
 function spawnBurst(x, y, z, color = particleColors.mint, count = 12, power = 2.1) {
+  if (prefersReducedMotion) return;
   for (let i = 0; i < count; i += 1) {
     if (particles.length >= 110) {
       const oldest = particles.shift();
@@ -1594,7 +1596,7 @@ function updateGame(dt) {
   if (state.paused) return;
   elapsedTime += dt * 1000;
   if (!state.running) {
-    if (showroom.visible) {
+    if (showroom.visible && !prefersReducedMotion) {
       character.rotation.y += dt * 0.42;
       animateToyCharacter(character, { moveAmount: 0, jumpHeight: 0, falling: false }, elapsedTime * 0.001);
       halo.rotation.z += dt * 0.28;
@@ -1817,10 +1819,12 @@ function render() {
   updateRemotePlayers(dt);
   updateParticles(dt);
   updateCamera(dt);
-  clouds.forEach((cloud, index) => {
-    cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
-  });
-  decorGroup.rotation.y = Math.sin(now * 0.18) * 0.08;
+  if (!prefersReducedMotion) {
+    clouds.forEach((cloud, index) => {
+      cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
+    });
+    decorGroup.rotation.y = Math.sin(now * 0.18) * 0.08;
+  }
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(render);
