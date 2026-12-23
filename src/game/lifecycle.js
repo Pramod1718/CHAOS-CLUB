@@ -1,5 +1,9 @@
+export function shouldPauseForFocusLoss(state) {
+  return Boolean(state?.running && !state?.paused && !state?.finished);
+}
+
 export function shouldPauseForHiddenPage(hidden, state) {
-  return Boolean(hidden && state?.running && !state?.paused && !state?.finished);
+  return Boolean(hidden && shouldPauseForFocusLoss(state));
 }
 
 export function clearMovementKeys(keys) {
