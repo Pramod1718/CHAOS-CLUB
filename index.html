@@ -47,7 +47,8 @@
             <div class="mode-picker" role="group" aria-label="Choose a mini-game">
               <button class="mode-option is-selected" id="mode-fall" type="button" aria-pressed="true"><strong>01</strong><span>DON'T FALL</span><small>Survive the shifting floor</small></button>
               <button class="mode-option" id="mode-dodge" type="button" aria-pressed="false"><strong>02</strong><span>DODGE EVERYTHING</span><small>Jump over rolling hazards</small></button>
-              <button class="mode-option" id="mode-speed" type="button" aria-pressed="false"><strong>03</strong><span>SPEED MADNESS</span><small>Collect 12 golden orbs</small></button>\n              <button class="mode-option" id="mode-freeze" type="button" aria-pressed="false"><strong>04</strong><span>FREEZE!</span><small>Stop when the signal changes</small></button>
+              <button class="mode-option" id="mode-speed" type="button" aria-pressed="false"><strong>03</strong><span>SPEED MADNESS</span><small>Collect 12 golden orbs</small></button>
+              <button class="mode-option" id="mode-freeze" type="button" aria-pressed="false"><strong>04</strong><span>FREEZE!</span><small>Stop when the signal changes</small></button>
             </div>
             <div class="character-picker">
               <div class="picker-heading"><span>CHOOSE YOUR TOY</span><small id="character-name">BUBBLE BOT</small></div>
@@ -66,7 +67,13 @@
                 <button class="color-option" data-color="gold" aria-label="Gold, unlock at 35 XP" aria-pressed="false" type="button" disabled></button>
                 <button class="color-option" data-color="mint" aria-label="Mint, unlock at 75 XP" aria-pressed="false" type="button" disabled></button>
               </div>
-              <section class="daily-card" aria-label="Daily challenge" aria-live="polite">\n                <div class="daily-card-heading"><span>DAILY CHALLENGE</span><strong id="daily-reward">+20 XP</strong></div>\n                <b id="daily-title">ONE MORE ROUND</b>\n                <p id="daily-description">Finish a round today.</p>\n                <small id="daily-progress">0/1 ROUND</small>\n              </section>\n              <div class="progress-card" aria-live="polite">
+              <section class="daily-card" aria-label="Daily challenge" aria-live="polite">
+                <div class="daily-card-heading"><span>DAILY CHALLENGE</span><strong id="daily-reward">+20 XP</strong></div>
+                <b id="daily-title">ONE MORE ROUND</b>
+                <p id="daily-description">Finish a round today.</p>
+                <small id="daily-progress">0/1 ROUND</small>
+              </section>
+              <div class="progress-card" aria-live="polite">
                 <div><span>CLUB XP</span><strong id="xp-value">0 XP</strong></div>
                 <p id="unlock-hint">Finish rounds to unlock GOLD at 35 XP and MINT at 75 XP.</p>
                 <div class="achievement-heading"><span>CLUB ACHIEVEMENTS</span><strong id="achievement-count">0/5</strong></div>
