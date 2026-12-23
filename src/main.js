@@ -859,8 +859,9 @@ window.addEventListener("keyup", (event) => {
 });
 
 function jump() {
-  if (!state.running || state.countdownRemaining > 0 || state.falling || state.jumpHeight > 0.04) return;
+  if (!state.running || state.countdownRemaining > 0) return;
   if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
+  if (state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
   spawnBurst(character.position.x, 0.06, character.position.z, particleColors.white, 7, 1.0);
   audio.play("jump");
@@ -868,8 +869,9 @@ function jump() {
 }
 
 function dash() {
-  if (!state.running || state.countdownRemaining > 0 || elapsedTime < state.dashReadyAt) return;
+  if (!state.running || state.countdownRemaining > 0) return;
   if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
+  if (elapsedTime < state.dashReadyAt) return;
   const input = getKeyboardInput();
   if (!input.x && !input.y) return;
   const forwardX = Math.sin(state.cameraYaw);
