@@ -4,6 +4,7 @@ import { createToyCharacter, animateToyCharacter } from "./game/character.js";
 import { normalizePlayerName } from "./game/lobby.js";
 import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
+import { initializeCrazyGames } from "./game/crazygames.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -47,6 +48,40 @@ const playButton = document.querySelector("#play-button");
 const pauseButton = document.querySelector("#pause-button");
 const soundButton = document.querySelector("#sound-button");
 const audio = createAudioSystem();
+let crazyGamesBridge = null;
+let crazyGameplayActive = false;
+let platformMuted = false;
+let userMuted = false;
+function syncSoundSetting() {
+  const muted = platformMuted || userMuted;
+  audio.setMuted(muted);
+  soundButton.textContent = platformMuted ? "MUTED BY PLATFORM" : muted ? "SOUND OFF" : "SOUND ON";
+  soundButton.disabled = platformMuted;
+  soundButton.setAttribute("aria-pressed", String(!muted));
+  soundButton.setAttribute("aria-label", platformMuted ? "Audio muted by CrazyGames settings" : muted ? "Turn sound on" : "Turn sound off");
+}
+function startCrazyGameplay() {
+  if (crazyGameplayActive) return;
+  crazyGameplayActive = true;
+  crazyGamesBridge?.gameplayStart();
+}
+function stopCrazyGameplay() {
+  if (!crazyGameplayActive) return;
+  crazyGameplayActive = false;
+  crazyGamesBridge?.gameplayStop();
+}
+initializeCrazyGames({
+  onMuteChange: (muted) => {
+    platformMuted = muted;
+    syncSoundSetting();
+  }
+}).then((bridge) => {
+  crazyGamesBridge = bridge;
+  if (!bridge) return;
+  syncSoundSetting();
+  if (crazyGameplayActive && state.running && !state.paused) bridge.gameplayStart();
+  if (bridge.storage) attachCrazyGamesStorage(bridge.storage);
+});
 let lastTileDropSoundAt = -Infinity;
 const pauseOverlay = document.querySelector("#pause-overlay");
 const resumeButton = document.querySelector("#resume-button");
@@ -94,6 +129,9 @@ const partyRoomCodeLabel = document.querySelector("#party-room-code");
 const partyStatus = document.querySelector("#party-status");
 const partyPlayerCount = document.querySelector("#party-player-count");
 const partyPlayerList = document.querySelector("#party-player-list");
+const configuredPartyServer = import.meta.env.VITE_PARTY_SERVER_URL?.trim();
+const partyServerUrl = configuredPartyServer || (import.meta.env.DEV ? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.hostname}:3001` : "");
+if (!partyServerUrl) openPartyButton.hidden = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bdcf2);
@@ -240,13 +278,14 @@ const suitColors = {
   mint: { label: "MINT", value: 0x65cbb0, accent: 0xffd8a8 }
 };
 const PROGRESS_KEY = "chaos-club-progress-v1";
+let progressStorage = window.localStorage;
 const xpValue = document.querySelector("#xp-value");
 const unlockHint = document.querySelector("#unlock-hint");
 const achievementCount = document.querySelector("#achievement-count");
 const achievementChips = [...document.querySelectorAll("[data-achievement]")];
 function loadProgress() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+    const saved = JSON.parse(progressStorage.getItem(PROGRESS_KEY) || "{}");
     return {
       xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : 0,
       roundsPlayed: Number.isFinite(saved.roundsPlayed) ? Math.max(0, saved.roundsPlayed) : 0,
@@ -261,10 +300,25 @@ let progression = loadProgress();
 const dailyChallenge = getDailyChallenge();
 const DAILY_KEY = "chaos-club-daily-v1";
 function loadDailyState() {
-  try { return createDailyState(dailyChallenge, JSON.parse(localStorage.getItem(DAILY_KEY) || "null")); }
+  try { return createDailyState(dailyChallenge, JSON.parse(progressStorage.getItem(DAILY_KEY) || "null")); }
   catch { return createDailyState(dailyChallenge); }
 }
 let dailyState = loadDailyState();
+function attachCrazyGamesStorage(storage) {
+  try {
+    for (const key of [PROGRESS_KEY, DAILY_KEY]) {
+      const legacyValue = window.localStorage.getItem(key);
+      if (storage.getItem(key) === null && legacyValue !== null) storage.setItem(key, legacyValue);
+    }
+    progressStorage = storage;
+    progression = loadProgress();
+    dailyState = loadDailyState();
+    syncProgressUI();
+    syncDailyUI();
+  } catch (error) {
+    console.warn("CrazyGames cloud save is unavailable. Keeping local progress.", error);
+  }
+}
 function syncDailyUI() {
   dailyTitle.textContent = dailyChallenge.title;
   dailyDescription.textContent = dailyChallenge.description;
@@ -272,10 +326,10 @@ function syncDailyUI() {
   dailyReward.textContent = dailyState.completed ? "REWARD CLAIMED" : `+${dailyChallenge.reward} XP`;
 }
 function saveDailyState() {
-  try { localStorage.setItem(DAILY_KEY, JSON.stringify(dailyState)); } catch { /* Local storage may be unavailable. */ }
+  try { progressStorage.setItem(DAILY_KEY, JSON.stringify(dailyState)); } catch { /* Local storage may be unavailable. */ }
 }
 function saveProgress() {
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
+  try { progressStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
 }
 function syncProgressUI() {
   const unlocked = getUnlockedColorIds(progression.xp);
@@ -1031,7 +1085,8 @@ function connectPartyServer() {
     check();
   });
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  partySocket = new WebSocket(scheme + "//" + location.hostname + ":3001");
+  if (!partyServerUrl) { setPartyStatus("Online rooms are not connected in this build. Solo mini-games are ready."); return false; }
+  partySocket = new WebSocket(partyServerUrl);
   setPartyStatus("Connecting to the party server...");
   return new Promise((resolve) => {
     let settled = false;
@@ -1232,6 +1287,8 @@ function startGame({ startAt, seed } = {}) {
 
 function finishGame(won) {
   if (state.finished) return;
+  stopCrazyGameplay();
+  if (won) crazyGamesBridge?.happyTime();
   state.finished = true;
   state.running = false;
   state.countdownRemaining = 0;
@@ -1290,6 +1347,7 @@ function finishGame(won) {
 
 function pauseGame() {
   if (!state.running || state.finished || state.paused) return;
+  stopCrazyGameplay();
   state.paused = true;
   roundPausedAt = Date.now();
   audio.pause();
@@ -1310,6 +1368,7 @@ function resumeGame() {
   roundPausedAt = 0;
   audio.resume();
   pauseOverlay.hidden = true;
+  if (state.countdownRemaining <= 0) startCrazyGameplay();
   if (state.countdownRemaining > 0) {
     countdownOverlay.hidden = false;
     countdownValue.textContent = state.countdownRemaining > 0.45 ? String(Math.ceil(state.countdownRemaining - 0.45)) : "GO!";
@@ -1334,6 +1393,7 @@ function restartGame() {
 }
 
 function quitToMenu() {
+  stopCrazyGameplay();
   state.running = false;
   state.paused = false;
   state.finished = false;
@@ -1540,6 +1600,7 @@ function updateGame(dt) {
       return;
     }
   }
+  startCrazyGameplay();
   state.elapsed = Math.max(0, Date.now() - state.roundStartAt);
   if (state.mode === "memory" && !state.memoryStarted) {
     state.memoryStarted = true;
@@ -1649,10 +1710,9 @@ resumeButton.addEventListener("click", resumeGame);
 restartButton.addEventListener("click", restartGame);
 quitButton.addEventListener("click", quitToMenu);
 soundButton.addEventListener("click", () => {
-  const muted = audio.toggle();
-  soundButton.textContent = muted ? "SOUND OFF" : "SOUND ON";
-  soundButton.setAttribute("aria-pressed", String(!muted));
-  soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+  if (platformMuted) return;
+  userMuted = !userMuted;
+  syncSoundSetting();
 });
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
