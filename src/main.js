@@ -6,7 +6,7 @@ import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
-import { getGamepadMovement } from "./game/gamepad.js";
+import { getGamepadMovement, getGamepadButtons } from "./game/gamepad.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -1792,7 +1792,15 @@ window.addEventListener("pointermove", (event) => {
 window.addEventListener("pointerup", () => { state.pointerDown = false; });
 window.addEventListener("pointercancel", () => { state.pointerDown = false; });
 
+let previousGamepadButtons = { jump: false, dash: false };
+
 function render() {
+  const gamepad = navigator.getGamepads?.()[0];
+  const currentGamepadButtons = getGamepadButtons(gamepad?.buttons);
+  if (currentGamepadButtons.jump && !previousGamepadButtons.jump) jump();
+  if (currentGamepadButtons.dash && !previousGamepadButtons.dash) dash();
+  previousGamepadButtons = currentGamepadButtons;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
   updateGame(dt);
