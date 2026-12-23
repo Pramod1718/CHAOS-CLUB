@@ -88,6 +88,7 @@ const partyJoinButton = document.querySelector("#party-join");
 const partyCopyButton = document.querySelector("#party-copy");
 const partyReadyButton = document.querySelector("#party-ready");
 const partyLeaveButton = document.querySelector("#party-leave");
+const partyStartButton = document.querySelector("#party-start");
 const partyRoomCodeLabel = document.querySelector("#party-room-code");
 const partyStatus = document.querySelector("#party-status");
 const partyPlayerCount = document.querySelector("#party-player-count");
@@ -299,6 +300,8 @@ let selectedLook = 0;
 let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
+const remotePlayers = new Map();
+let lastPartySyncAt = 0;
 const pickups = [];
 const lootItems = [];
 const pickupGeometry = new THREE.OctahedronGeometry(0.38, 0);
@@ -868,6 +871,62 @@ function resetArena() {
 }
 
 
+const remoteSuitPalette = [0x579fe0, 0x9b83df, 0x8ecb64, 0xe4b84f, 0x65cbb0, 0xff8b62, 0x7c9fce];
+function removeRemotePlayer(id) {
+  const remote = remotePlayers.get(id);
+  if (!remote) return;
+  scene.remove(remote.mesh);
+  remotePlayers.delete(id);
+}
+function syncRemotePlayers(players) {
+  const ids = new Set(players.map((player) => player.id));
+  for (const id of remotePlayers.keys()) if (!ids.has(id)) removeRemotePlayer(id);
+  players.forEach((player, index) => {
+    if (player.id === partyClientId) return;
+    let remote = remotePlayers.get(player.id);
+    if (!remote) {
+      const mesh = createToyCharacter(THREE, {
+        bodyColor: remoteSuitPalette[index % remoteSuitPalette.length],
+        headColor: 0xffd2a3,
+        shoeColor: 0x394c78,
+        accentColor: 0xffd166
+      });
+      mesh.scale.setScalar(0.78);
+      mesh.visible = state.running;
+      scene.add(mesh);
+      remote = { mesh, target: new THREE.Vector3(), targetYaw: 0, name: player.name };
+      remotePlayers.set(player.id, remote);
+    }
+    remote.name = player.name;
+  });
+}
+function applyRemotePosition(message) {
+  const remote = remotePlayers.get(message.playerId);
+  if (!remote || !Number.isFinite(message.x) || !Number.isFinite(message.z)) return;
+  remote.target.set(message.x, Number.isFinite(message.y) ? message.y : 0, message.z);
+  remote.targetYaw = Number.isFinite(message.rotation) ? message.rotation : 0;
+}
+function updateRemotePlayers(dt) {
+  for (const remote of remotePlayers.values()) {
+    remote.mesh.visible = state.running;
+    if (!state.running) continue;
+    remote.mesh.position.lerp(remote.target, 1 - Math.exp(-18 * dt));
+    const yawDelta = Math.atan2(Math.sin(remote.targetYaw - remote.mesh.rotation.y), Math.cos(remote.targetYaw - remote.mesh.rotation.y));
+    remote.mesh.rotation.y += yawDelta * (1 - Math.exp(-16 * dt));
+    animateToyCharacter(remote.mesh, { moveAmount: remote.mesh.position.distanceTo(remote.target) > 0.04 ? 0.65 : 0, time: elapsedTime / 1000 });
+  }
+}
+function broadcastLocalPosition() {
+  if (!partyRoomCode || !state.running || state.paused || state.countdownRemaining > 0) return;
+  if (elapsedTime - lastPartySyncAt < 50) return;
+  lastPartySyncAt = elapsedTime;
+  partySend("MOVE", {
+    x: Number(character.position.x.toFixed(3)),
+    y: Number(character.position.y.toFixed(3)),
+    z: Number(character.position.z.toFixed(3)),
+    rotation: Number(character.rotation.y.toFixed(3))
+  });
+}
 let partyClientId = window.crypto?.randomUUID?.() ?? "p-" + Math.random().toString(36).slice(2);
 let partySocket = null;
 let partyServerReady = false;
@@ -886,6 +945,8 @@ function renderPartyLobby() {
   partyCopyButton.disabled = !partyRoomCode;
   partyReadyButton.disabled = !partyRoomCode;
   partyLeaveButton.disabled = !partyRoomCode;
+  partyStartButton.hidden = !partyRoomCode || !partyIsHost;
+  partyStartButton.disabled = !partyIsHost || partyPlayers.length < 1 || partyPlayers.some((player) => !player.ready);
   partyReadyButton.textContent = partyIsReady ? "NOT READY" : "READY UP";
   partyPlayerCount.textContent = partyPlayers.length + "/8";
   partyPlayerList.replaceChildren();
@@ -935,9 +996,17 @@ function connectPartyServer() {
         partyJoinTimer = 0; partyRoomCode = message.code; partyPlayers = Array.isArray(message.players) ? message.players.slice(0, 8) : [];
         partyIsHost = message.hostId === partyClientId;
         partyIsReady = Boolean(partyPlayers.find((player) => player.id === partyClientId)?.ready);
+        syncRemotePlayers(partyPlayers);
         partyNameInput.disabled = true; renderPartyLobby();
         setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
-      } else if (message.type === "ROOM_CLOSED") clearPartyRoom("The host closed this room.");
+      } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
+      else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
+      else if (message.type === "MATCH_START") {
+        setMode(message.mode);
+        closePartyLobby();
+        startGame();
+        partyStatus.textContent = "Match started!";
+      }
       else if (message.type === "ERROR") {
         if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
         partyJoinTimer = 0; partyNameInput.disabled = false;
@@ -976,6 +1045,12 @@ function leavePartyRoom() {
   if (!partyRoomCode) return;
   partySend("LEAVE");
   clearPartyRoom("You left the room.");
+  for (const id of remotePlayers.keys()) removeRemotePlayer(id);
+}
+function startPartyMatch() {
+  if (!partyRoomCode || !partyIsHost) return;
+  if (!partyPlayers.every((player) => player.ready)) { setPartyStatus("Wait until everyone is ready."); return; }
+  partySend("START_MATCH", { mode: state.mode });
 }
 partyCreateButton.addEventListener("click", createPartyRoom);
 partyJoinButton.addEventListener("click", joinPartyRoom);
@@ -985,6 +1060,7 @@ partyReadyButton.addEventListener("click", () => {
   partySend("READY", { ready: partyIsReady });
 });
 partyLeaveButton.addEventListener("click", leavePartyRoom);
+partyStartButton.addEventListener("click", startPartyMatch);
 partyCopyButton.addEventListener("click", async () => {
   if (!partyRoomCode) return;
   try { await navigator.clipboard.writeText(partyRoomCode); setPartyStatus("Room code copied."); }
@@ -1029,6 +1105,7 @@ function startGame() {
   pauseButton.textContent = "PAUSE";
   pauseButton.hidden = false;
   state.finished = false;
+  lastPartySyncAt = 0;
   hideOverlay();
   if (state.mode === "memory") {
     memoryPanel.hidden = false;
@@ -1494,6 +1571,8 @@ function render() {
   const now = clock.elapsedTime;
   updateGame(dt);
   updateMatchFeedback();
+  broadcastLocalPosition();
+  updateRemotePlayers(dt);
   updateParticles(dt);
   updateCamera(dt);
   clouds.forEach((cloud, index) => {
@@ -1518,6 +1597,7 @@ applyCharacter();
 window.addEventListener("beforeunload", () => {
   if (partyRoomCode) partySend("LEAVE");
   partySocket?.close();
+  for (const id of remotePlayers.keys()) removeRemotePlayer(id);
   resizeObserver.disconnect();
   renderer.setAnimationLoop(null);
   audio.dispose();
