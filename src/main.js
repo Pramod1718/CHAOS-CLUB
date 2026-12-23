@@ -13,6 +13,9 @@ import {
   hasSafeSupport,
   chooseWaveTiles,
   isHazardCollision,
+  isFreezeInputViolation,
+  getFreezeDuration,
+  getNextFreezeDelay,
   calculateRoundXp,
   getUnlockedColorIds,
   getUnlockedAchievementIds
@@ -50,6 +53,7 @@ const colorButtons = [...document.querySelectorAll(".color-option")];
 const fallModeButton = document.querySelector("#mode-fall");
 const dodgeModeButton = document.querySelector("#mode-dodge");
 const speedModeButton = document.querySelector("#mode-speed");
+const freezeModeButton = document.querySelector("#mode-freeze");
 const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
@@ -382,6 +386,10 @@ const state = {
   nextHazardAt: 950,
   hazardsDodged: 0,
   pickupsCollected: 0,
+  freezeActive: false,
+  freezeUntil: 0,
+  nextFreezeAt: 2800,
+  freezesSurvived: 0,
   countdownRemaining: 0
 };
 
@@ -478,15 +486,17 @@ function setMode(mode) {
   fallModeButton.classList.toggle("is-selected", mode === "fall");
   dodgeModeButton.classList.toggle("is-selected", mode === "dodge");
   speedModeButton.classList.toggle("is-selected", mode === "speed");
+  freezeModeButton.classList.toggle("is-selected", mode === "freeze");
   fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
   dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
   speedModeButton.setAttribute("aria-pressed", String(mode === "speed"));
-  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : "SPEED MADNESS";
-  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : "SPEED<br /><span>MADNESS!</span>";
+  freezeModeButton.setAttribute("aria-pressed", String(mode === "freeze"));
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : "FREEZE!";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : "FREEZE<br /><span>DON'T MOVE!</span>";
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
     : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
-    : "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!";
+    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round.";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
 }
 
@@ -658,7 +668,7 @@ function resetArena() {
   character.visible = true;
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : "COLLECT 12 GOLDEN ORBS";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : "MOVE WHEN THE SIGNAL SAYS GO";
   modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : "SPEED MADNESS";
   resetJoystick();
 }
@@ -732,7 +742,7 @@ function finishGame(won) {
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
-    : `Golden orbs collected: ${state.pickupsCollected}/12`;
+    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : `Freeze signals survived: ${state.freezesSurvived}`;
   const achievementNames = {
     "first-finish": "FIRST ROUND",
     "club-regular": "CLUB REGULAR",
@@ -745,7 +755,7 @@ function finishGame(won) {
     : "";
   const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";
   const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
-  statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
+  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
@@ -846,6 +856,7 @@ window.addEventListener("keyup", (event) => {
 
 function jump() {
   if (!state.running || state.countdownRemaining > 0 || state.falling || state.jumpHeight > 0.04) return;
+  if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
   state.verticalVelocity = 7.6;
   spawnBurst(character.position.x, 0.06, character.position.z, particleColors.white, 7, 1.0);
   audio.play("jump");
@@ -854,6 +865,7 @@ function jump() {
 
 function dash() {
   if (!state.running || state.countdownRemaining > 0 || elapsedTime < state.dashReadyAt) return;
+  if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
   const input = getKeyboardInput();
   if (!input.x && !input.y) return;
   const forwardX = Math.sin(state.cameraYaw);
@@ -882,7 +894,7 @@ function updatePlayer(dt) {
   const rightZ = Math.sin(state.cameraYaw);
   const moveX = rightX * input.x + forwardX * -input.y;
   const moveZ = rightZ * input.x + forwardZ * -input.y;
-  const direction = normalizeVector(moveX, moveZ);
+  const direction = state.mode === "freeze" && state.freezeActive ? { x: 0, y: 0 } : normalizeVector(moveX, moveZ);
   const speed = elapsedTime < state.dashUntil ? 10 : 5.2;
   const targetX = direction.x * speed;
   const targetZ = direction.y * speed;
@@ -1001,6 +1013,29 @@ function updateGame(dt) {
     if (state.elapsed >= state.nextHazardAt) {
       spawnHazard();
       state.nextHazardAt += Math.max(620, 1180 - state.elapsed * 0.006);
+    }
+  }
+  if (state.mode === "freeze") {
+    if (state.freezeActive && state.elapsed >= state.freezeUntil) {
+      state.freezeActive = false;
+      state.freezesSurvived += 1;
+      statusValue.textContent = "MOVE! KEEP GOING!";
+      state.nextFreezeAt = state.elapsed + getNextFreezeDelay();
+    } else if (!state.freezeActive && state.elapsed >= state.nextFreezeAt) {
+      state.freezeActive = true;
+      state.freezeUntil = state.elapsed + getFreezeDuration() * 1000;
+      state.velocityX = 0;
+      state.velocityZ = 0;
+      state.dashUntil = 0;
+      statusValue.textContent = "FREEZE! DON'T MOVE!";
+      audio.play("warning");
+    }
+    if (state.freezeActive) {
+      const movement = getKeyboardInput();
+      if (isFreezeInputViolation(movement.x, movement.y)) {
+        finishGame(false);
+        return;
+      }
     }
   }
   updatePlayer(dt);
