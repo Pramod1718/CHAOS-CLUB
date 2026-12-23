@@ -651,6 +651,10 @@ function resetArena() {
   state.nextHazardAt = 950;
   state.hazardsDodged = 0;
   state.pickupsCollected = 0;
+  state.freezeActive = false;
+  state.freezeUntil = 0;
+  state.nextFreezeAt = 2800;
+  state.freezesSurvived = 0;
   state.wave = 0;
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -669,7 +673,7 @@ function resetArena() {
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
   statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : "MOVE WHEN THE SIGNAL SAYS GO";
-  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : "SPEED MADNESS";
+  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : "FREEZE!";
   resetJoystick();
 }
 
@@ -1110,6 +1114,7 @@ soundButton.addEventListener("click", () => {
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 speedModeButton.addEventListener("click", () => setMode("speed"));
+freezeModeButton.addEventListener("click", () => setMode("freeze"));
 characterButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     if (state.running) return;
