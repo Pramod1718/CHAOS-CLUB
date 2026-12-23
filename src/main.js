@@ -1061,11 +1061,26 @@ function connectPartyServer() {
       else if (message.type === "HAZARD_SPAWN" && state.running && state.mode === "dodge") spawnHazard(message);
       else if (message.type === "PICKUP_SPAWN" && state.running && state.mode === "speed") spawnPickup(message);
       else if (message.type === "PICKUP_COLLECTED" && state.running && state.mode === "speed") applySharedPickupCollection(message);
+      else if (message.type === "FREEZE_SIGNAL" && state.running && state.mode === "freeze") {
+        const wasFrozen = state.freezeActive;
+        state.freezeActive = message.signal === "FREEZE";
+        state.freezeUntil = message.startAt + message.durationMs - state.roundStartAt;
+        if (state.freezeActive) {
+          state.velocityX = 0;
+          state.velocityZ = 0;
+          state.dashUntil = 0;
+          statusValue.textContent = "FREEZE! DON'T MOVE!";
+          audio.play("warning");
+        } else {
+          if (wasFrozen) state.freezesSurvived += 1;
+          statusValue.textContent = "MOVE! KEEP GOING!";
+        }
+      }
       else if (message.type === "MATCH_COMPLETED" && state.running && state.mode === "speed") {
         state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
         finishGame(message.winnerId === partyClientId);
       }
-      else if (message.type === "PLAYER_ELIMINATED" && state.running && (state.mode === "fall" || state.mode === "dodge")) {
+      else if (message.type === "PLAYER_ELIMINATED" && state.running && (state.mode === "fall" || state.mode === "dodge" || state.mode === "freeze")) {
         if (message.playerId === partyClientId) {
           state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
           finishGame(false);
@@ -1073,7 +1088,7 @@ function connectPartyServer() {
           statusValue.textContent = "A PLAYER WAS HIT! KEEP DODGING";
         }
       }
-      else if (message.type === "MATCH_RESULTS" && state.running && (state.mode === "fall" || state.mode === "dodge")) {
+      else if (message.type === "MATCH_RESULTS" && state.running && (state.mode === "fall" || state.mode === "dodge" || state.mode === "freeze")) {
         state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
         finishGame(Array.isArray(message.winnerIds) && message.winnerIds.includes(partyClientId));
       }
@@ -1543,25 +1558,27 @@ function updateGame(dt) {
     }
   }
   if (state.mode === "freeze") {
-    if (state.freezeActive && state.elapsed >= state.freezeUntil) {
-      state.freezeActive = false;
-      state.freezesSurvived += 1;
-      statusValue.textContent = "MOVE! KEEP GOING!";
-      state.nextFreezeAt = state.elapsed + getNextFreezeDelay(matchRandom) * 1000;
-    } else if (!state.freezeActive && state.elapsed >= state.nextFreezeAt) {
-      state.freezeActive = true;
-      state.freezeUntil = state.elapsed + getFreezeDuration(matchRandom) * 1000;
-      state.velocityX = 0;
-      state.velocityZ = 0;
-      state.dashUntil = 0;
-      statusValue.textContent = "FREEZE! DON'T MOVE!";
-      audio.play("warning");
-    }
-    if (state.freezeActive) {
-      const movement = getKeyboardInput();
-      if (isFreezeInputViolation(movement.x, movement.y)) {
-        finishGame(false);
-        return;
+    if (!partyRoomCode) {
+      if (state.freezeActive && state.elapsed >= state.freezeUntil) {
+        state.freezeActive = false;
+        state.freezesSurvived += 1;
+        statusValue.textContent = "MOVE! KEEP GOING!";
+        state.nextFreezeAt = state.elapsed + getNextFreezeDelay(matchRandom) * 1000;
+      } else if (!state.freezeActive && state.elapsed >= state.nextFreezeAt) {
+        state.freezeActive = true;
+        state.freezeUntil = state.elapsed + getFreezeDuration(matchRandom) * 1000;
+        state.velocityX = 0;
+        state.velocityZ = 0;
+        state.dashUntil = 0;
+        statusValue.textContent = "FREEZE! DON'T MOVE!";
+        audio.play("warning");
+      }
+      if (state.freezeActive) {
+        const movement = getKeyboardInput();
+        if (isFreezeInputViolation(movement.x, movement.y)) {
+          finishGame(false);
+          return;
+        }
       }
     }
   }
