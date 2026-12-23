@@ -812,8 +812,12 @@ function applySharedTileWave(message) {
   if (!ids.length) return;
   state.wave = Number.isInteger(message.wave) ? message.wave : state.wave + 1;
   waveValue.textContent = String(state.wave).padStart(2, "0");
-  const warningDelay = Number.isFinite(message.warningAt) ? Math.max(0, message.warningAt - Date.now()) : WARNING_DURATION;
-  for (const id of ids) setTileState(tiles[id], "warning", elapsedTime + warningDelay);
+  const untilSpawn = Number.isFinite(message.spawnAt) ? message.spawnAt - Date.now() : 0;
+  const dropAt = elapsedTime + untilSpawn + WARNING_DURATION;
+  for (const id of ids) {
+    if (dropAt <= elapsedTime) setTileState(tiles[id], "gone", dropAt);
+    else setTileState(tiles[id], "warning", elapsedTime + untilSpawn);
+  }
   audio.play("warning");
   statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
 }
