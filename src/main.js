@@ -250,6 +250,8 @@ const state = {
   dashUntil: 0,
   dashReadyAt: 0,
   falling: false,
+  landingTimer: 0,
+  dashTrailAt: 0,
   pointerDown: false,
   lastPointerX: 0,
   lastPointerY: 0,
@@ -379,6 +381,7 @@ function updateHazards(dt) {
       continue;
     }
     if (isHazardCollision(character.position.x, character.position.z, state.jumpHeight, hazard.mesh.position.x, hazard.mesh.position.z)) {
+      spawnBurst(character.position.x, 0.7, character.position.z, particleColors.coral, 22, 3.1);
       finishGame(false);
       return;
     }
@@ -404,6 +407,7 @@ function updateTiles(now) {
       tile.scale.set(scale, 1, scale);
       if (now >= tile.userData.warningAt) {
         setTileState(tile, "gone", now);
+        spawnBurst(tile.position.x, 0.04, tile.position.z, particleColors.gold, 7, 1.55);
         if (now - lastTileDropSoundAt > 120) {
           audio.play("drop");
           lastTileDropSoundAt = now;
@@ -437,6 +441,8 @@ function resetArena() {
   state.verticalVelocity = 0;
   state.jumpHeight = 0;
   state.falling = false;
+  state.landingTimer = 0;
+  state.dashTrailAt = 0;
   state.dashUntil = 0;
   state.dashReadyAt = 0;
   state.cameraYaw = 0;
@@ -591,6 +597,7 @@ window.addEventListener("keyup", (event) => {
 function jump() {
   if (!state.running || state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
+  spawnBurst(character.position.x, 0.06, character.position.z, particleColors.white, 7, 1.0);
   audio.play("jump");
   statusValue.textContent = "NICE HOP!";
 }
@@ -615,6 +622,8 @@ function dash() {
 }
 
 function updatePlayer(dt) {
+  const previousJumpHeight = state.jumpHeight;
+  state.landingTimer = Math.max(0, state.landingTimer - dt);
   const input = getKeyboardInput();
   const forwardX = Math.sin(state.cameraYaw);
   const forwardZ = -Math.cos(state.cameraYaw);
@@ -635,6 +644,11 @@ function updatePlayer(dt) {
   const limit = grid.width / 2 - 0.72;
   character.position.x = clamp(character.position.x, -limit, limit);
   character.position.z = clamp(character.position.z, -limit, limit);
+
+  if (elapsedTime < state.dashUntil && elapsedTime >= state.dashTrailAt) {
+    spawnBurst(character.position.x - direction.x * 0.28, character.position.y + 0.55, character.position.z - direction.y * 0.28, particleColors.blue, 3, 0.55);
+    state.dashTrailAt = elapsedTime + 48;
+  }
 
   if (direction.x || direction.y) {
     character.rotation.y = Math.atan2(direction.x, direction.y);
@@ -660,12 +674,18 @@ function updatePlayer(dt) {
     statusValue.textContent = "WHOOPS!";
   }
   character.position.y = state.jumpHeight;
+  if (previousJumpHeight > 0.12 && state.jumpHeight === 0 && !state.falling) {
+    state.landingTimer = 0.18;
+    spawnBurst(character.position.x, 0.08, character.position.z, particleColors.mint, 10, 1.35);
+  }
   if (state.falling && character.position.y < -2.3) finishGame(false);
 
   animateToyCharacter(character, {
     moveAmount: Math.min(1, Math.hypot(direction.x, direction.y)),
     jumpHeight: state.jumpHeight,
-    falling: state.falling
+    falling: state.falling,
+    dashing: elapsedTime < state.dashUntil,
+    landing: state.landingTimer / 0.18
   }, elapsedTime * 0.001);
 }
 
@@ -817,6 +837,7 @@ function render() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
   updateGame(dt);
+  updateParticles(dt);
   updateCamera(dt);
   clouds.forEach((cloud, index) => {
     cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
