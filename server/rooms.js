@@ -45,6 +45,27 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     for (const timer of room.eventTimers ?? []) clearTimeout(timer);
     if (room.eventTimers) room.eventTimers.clear();
   }
+  function scheduleTileWave(room, spawnAt) {
+    const timer = setTimeout(() => {
+      room.eventTimers?.delete(timer);
+      if (rooms.get(room.code) !== room || !room.matchActive || room.matchMode !== "fall") return;
+      const count = randomInt(4, 6);
+      const tileIds = new Set();
+      while (tileIds.size < count) tileIds.add(randomInt(0, 49));
+      const event = {
+        wave: ++room.tileWaveSequence,
+        tileIds: [...tileIds],
+        spawnAt,
+        warningAt: spawnAt + 900
+      };
+      for (const id of room.players.keys()) send(clients.get(id), "TILE_WAVE", event);
+      const nextAt = spawnAt + 2600;
+      if (nextAt < room.startAt + matchDurationMs) scheduleTileWave(room, nextAt);
+    }, Math.max(0, spawnAt - Date.now()));
+    room.eventTimers ??= new Set();
+    room.eventTimers.add(timer);
+    timer.unref?.();
+  }
   function scheduleHazard(room, spawnAt) {
     const delay = Math.max(0, spawnAt - Date.now());
     const timer = setTimeout(() => {
@@ -137,6 +158,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           clearRoomTimers(room);
           room.eventTimers = new Set();
           room.hazardSequence = 0;
+          room.tileWaveSequence = 0;
           room.pickupSequence = 0;
           room.pickupsSpawned = 0;
           room.pickupsCollected = 0;
@@ -148,6 +170,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.matchSeed = randomInt(1, 0x7fffffff);
           room.matchMode = mode;
           room.startAt = Date.now() + countdownMs;
+          if (mode === "fall") scheduleTileWave(room, room.startAt + 2600);
           if (mode === "dodge") scheduleHazard(room, room.startAt + 950);
           if (mode === "speed") for (let index = 0; index < 5; index += 1) schedulePickup(room, room.startAt + 150 + index * 100);
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
