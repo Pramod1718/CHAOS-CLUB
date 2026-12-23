@@ -214,6 +214,37 @@ test("speed pickup collection is rejected when player is too far away", async ()
 });
 
 
+test("Don't Fall validates fall reports and awards the last surviving player", () => {
+  const manager = createRoomManager({ codeFactory: () => "FALL01", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "FALL01", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  send(host, { type: "PLAYER_FALLEN", x: 0.5, y: -2.4, z: 0.5 });
+  assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
+  assert.equal(last(guestSocket, "PLAYER_ELIMINATED").aliveCount, 1);
+  const result = last(hostSocket, "MATCH_RESULTS");
+  assert.deepEqual(result.winnerIds, [guest.client.id]);
+  assert.equal(last(guestSocket, "MATCH_RESULTS").winnerIds[0], guest.client.id);
+  send(host, { type: "PLAYER_FALLEN", x: 0, y: -3, z: 0 });
+  assert.equal(last(hostSocket, "MATCH_RESULTS").winnerIds[0], guest.client.id);
+});
+
+test("Don't Fall rejects a fall report that has not crossed the fall threshold", () => {
+  const manager = createRoomManager({ codeFactory: () => "FALL02", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "FALL02", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  send(host, { type: "PLAYER_FALLEN", x: 0, y: -1.2, z: 0 });
+  assert.equal(hostSocket.messages.some((message) => message.type === "PLAYER_ELIMINATED"), false);
+  assert.equal(guestSocket.messages.some((message) => message.type === "MATCH_RESULTS"), false);
+});
+
 test("Don't Fall tile waves use identical server-selected tiles for every player", async () => {
   const manager = createRoomManager({ codeFactory: () => "TILES1", countdownMs: 0, matchDurationMs: 7000 });
   const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
