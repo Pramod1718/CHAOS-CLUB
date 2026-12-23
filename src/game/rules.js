@@ -84,3 +84,16 @@ export function getUnlockedAchievementIds(stats) {
     ...(stats.xp >= 100 ? ["xp-collector"] : [])
   ];
 }
+
+
+export function isFreezeInputViolation(moveX, moveY, threshold = 0.18) {
+  return Math.hypot(moveX, moveY) > threshold;
+}
+
+export function getFreezeDuration(random = Math.random) {
+  return 1.3 + random() * 0.9;
+}
+
+export function getNextFreezeDelay(random = Math.random) {
+  return 2.8 + random() * 2.2;
+}
