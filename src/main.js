@@ -1056,6 +1056,14 @@ function connectPartyServer() {
         state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
         finishGame(message.winnerId === partyClientId);
       }
+      else if (message.type === "PLAYER_ELIMINATED" && state.running && state.mode === "fall" && message.playerId === partyClientId) {
+        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+        finishGame(false);
+      }
+      else if (message.type === "MATCH_RESULTS" && state.running && state.mode === "fall") {
+        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+        finishGame(Array.isArray(message.winnerIds) && message.winnerIds.includes(partyClientId));
+      }
       else if (message.type === "MOVE_CORRECT") {
         if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
           character.position.set(message.x, message.y, message.z);
@@ -1435,7 +1443,14 @@ function updatePlayer(dt) {
     state.landingTimer = 0.18;
     spawnBurst(character.position.x, 0.08, character.position.z, particleColors.mint, 10, 1.35);
   }
-  if (state.falling && character.position.y < -2.3) finishGame(false);
+  if (state.falling && character.position.y < -2.3) {
+    if (partyRoomCode) partySend("PLAYER_FALLEN", {
+      x: Number(character.position.x.toFixed(3)),
+      y: Number(character.position.y.toFixed(3)),
+      z: Number(character.position.z.toFixed(3))
+    });
+    finishGame(false);
+  }
 
   animateToyCharacter(character, {
     moveAmount: Math.min(1, Math.hypot(direction.x, direction.y)),
