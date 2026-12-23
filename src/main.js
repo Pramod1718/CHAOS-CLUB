@@ -16,12 +16,19 @@ import {
   isFreezeInputViolation,
   getFreezeDuration,
   getNextFreezeDelay,
+  createMemorySequence,
+  evaluateMemoryTap,
   calculateRoundXp,
   getUnlockedColorIds,
   getUnlockedAchievementIds
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
+const gameShell = document.querySelector(".game-shell");
+const memoryPanel = document.querySelector("#memory-panel");
+const memoryRoundLabel = document.querySelector("#memory-round");
+const memoryStatus = document.querySelector("#memory-status");
+const memoryPads = [...document.querySelectorAll(".memory-pad")];
 const countdownOverlay = document.querySelector("#countdown-overlay");
 const countdownValue = document.querySelector("#countdown-value");
 const countdownLabel = document.querySelector("#countdown-label");
@@ -54,6 +61,7 @@ const fallModeButton = document.querySelector("#mode-fall");
 const dodgeModeButton = document.querySelector("#mode-dodge");
 const speedModeButton = document.querySelector("#mode-speed");
 const freezeModeButton = document.querySelector("#mode-freeze");
+const memoryModeButton = document.querySelector("#mode-memory");
 const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
@@ -390,6 +398,14 @@ const state = {
   freezeUntil: 0,
   nextFreezeAt: 2800,
   freezesSurvived: 0,
+  memorySequence: [],
+  memoryIndex: 0,
+  memoryRevealIndex: 0,
+  memoryLitPad: -1,
+  memoryPhase: "idle",
+  memoryNextAt: 0,
+  memoryRound: 1,
+  memoryStarted: false,
   countdownRemaining: 0
 };
 
@@ -487,17 +503,79 @@ function setMode(mode) {
   dodgeModeButton.classList.toggle("is-selected", mode === "dodge");
   speedModeButton.classList.toggle("is-selected", mode === "speed");
   freezeModeButton.classList.toggle("is-selected", mode === "freeze");
+  memoryModeButton.classList.toggle("is-selected", mode === "memory");
   fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
   dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
   speedModeButton.setAttribute("aria-pressed", String(mode === "speed"));
   freezeModeButton.setAttribute("aria-pressed", String(mode === "freeze"));
-  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : "FREEZE!";
-  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : "FREEZE<br /><span>DON'T MOVE!</span>";
+  memoryModeButton.setAttribute("aria-pressed", String(mode === "memory"));
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : mode === "freeze" ? "FREEZE<br /><span>DON'T MOVE!</span>" : "MEMORY<br /><span>MAYHEM!</span>";
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
     : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
     : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round.";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
+}
+
+function beginMemorySequence() {
+  state.memorySequence = createMemorySequence(Math.min(8, state.memoryRound + 2));
+  state.memoryIndex = 0;
+  state.memoryRevealIndex = 0;
+  state.memoryLitPad = -1;
+  state.memoryPhase = "reveal";
+  state.memoryNextAt = state.elapsed + 450;
+  memoryRoundLabel.textContent = "PATTERN " + String(state.memoryRound).padStart(2, "0");
+  memoryStatus.textContent = "WATCH THE PATTERN";
+  memoryPads.forEach((pad) => { pad.disabled = true; pad.classList.remove("is-lit", "is-tapped"); });
+}
+
+function updateMemoryMode() {
+  if (state.memoryPhase === "between" && state.elapsed >= state.memoryNextAt) {
+    beginMemorySequence();
+    return;
+  }
+  if (state.memoryPhase !== "reveal" || state.elapsed < state.memoryNextAt) return;
+  if (state.memoryLitPad !== -1) {
+    memoryPads[state.memoryLitPad].classList.remove("is-lit");
+    state.memoryLitPad = -1;
+    state.memoryNextAt = state.elapsed + 160;
+    return;
+  }
+  if (state.memoryRevealIndex < state.memorySequence.length) {
+    state.memoryLitPad = state.memorySequence[state.memoryRevealIndex];
+    memoryPads[state.memoryLitPad].classList.add("is-lit");
+    state.memoryRevealIndex += 1;
+    state.memoryNextAt = state.elapsed + 500;
+    audio.play("warning");
+    return;
+  }
+  state.memoryPhase = "input";
+  memoryStatus.textContent = "YOUR TURN!";
+  memoryPads.forEach((pad) => { pad.disabled = false; });
+}
+
+function handleMemoryTap(padIndex) {
+  if (!state.running || state.paused || state.mode !== "memory" || state.countdownRemaining > 0 || state.memoryPhase !== "input") return;
+  const result = evaluateMemoryTap(state.memorySequence, state.memoryIndex, padIndex);
+  memoryPads.forEach((pad) => pad.classList.remove("is-tapped"));
+  memoryPads[padIndex]?.classList.add("is-tapped");
+  if (!result.correct) {
+    finishGame(false);
+    return;
+  }
+  state.memoryIndex = result.nextIndex;
+  audio.play("dodge");
+  if (result.complete) {
+    state.memoryRound += 1;
+    waveValue.textContent = String(state.memoryRound).padStart(2, "0");
+    state.memoryPhase = "between";
+    state.memoryNextAt = state.elapsed + 700;
+    memoryStatus.textContent = "NICE! NEXT PATTERN";
+    memoryPads.forEach((pad) => { pad.disabled = true; });
+  }
 }
 
 function clearPickups() {
@@ -673,7 +751,7 @@ function resetArena() {
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
   statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : "MOVE WHEN THE SIGNAL SAYS GO";
-  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : "FREEZE!";
+  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : state.mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
   resetJoystick();
 }
 
@@ -746,7 +824,7 @@ function finishGame(won) {
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
-    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : `Freeze signals survived: ${state.freezesSurvived}`;
+    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : state.mode === "freeze" ? `Freeze signals survived: ${state.freezesSurvived}` : `Patterns completed: ${state.memoryRound - 1}`;
   const achievementNames = {
     "first-finish": "FIRST ROUND",
     "club-regular": "CLUB REGULAR",
@@ -759,7 +837,7 @@ function finishGame(won) {
     : "";
   const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";
   const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
-  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
+  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "memory" ? "PATTERN MISSED!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
@@ -840,6 +918,10 @@ window.addEventListener("keydown", (event) => {
   if (key) {
     keyState[key] = true;
     event.preventDefault();
+  }
+  if (state.mode === "memory" && /^Digit[1-4]$/.test(event.code)) {
+    event.preventDefault();
+    handleMemoryTap(Number(event.code.slice(-1)) - 1);
   }
   if (event.code === "Space") {
     event.preventDefault();
