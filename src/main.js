@@ -7,6 +7,7 @@ import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
 import { getGamepadMovement, getGamepadButtons, getConnectedGamepad } from "./game/gamepad.js";
+import { getAvailableStorage } from "./game/storage.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -285,7 +286,7 @@ const suitColors = {
   mint: { label: "MINT", value: 0x65cbb0, accent: 0xffd8a8 }
 };
 const PROGRESS_KEY = "chaos-club-progress-v1";
-let progressStorage = window.localStorage;
+let progressStorage = getAvailableStorage(() => window.localStorage);
 const xpValue = document.querySelector("#xp-value");
 const unlockHint = document.querySelector("#unlock-hint");
 const achievementCount = document.querySelector("#achievement-count");
@@ -313,8 +314,9 @@ function loadDailyState() {
 let dailyState = loadDailyState();
 function attachCrazyGamesStorage(storage) {
   try {
+    const legacyStorage = getAvailableStorage(() => window.localStorage);
     for (const key of [PROGRESS_KEY, DAILY_KEY]) {
-      const legacyValue = window.localStorage.getItem(key);
+      const legacyValue = legacyStorage.getItem(key);
       if (storage.getItem(key) === null && legacyValue !== null) storage.setItem(key, legacyValue);
     }
     progressStorage = storage;
