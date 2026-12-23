@@ -1575,6 +1575,7 @@ function updatePlayer(dt) {
   if (previousJumpHeight > 0.12 && state.jumpHeight === 0 && !state.falling) {
     state.landingTimer = 0.18;
     spawnBurst(character.position.x, 0.08, character.position.z, particleColors.mint, 10, 1.35);
+    requestGamepadRumble(activeGamepad, { duration: 65, strongMagnitude: 0.2, weakMagnitude: 0.1 });
   }
   if (state.falling && character.position.y < -2.3) {
     if (partyRoomCode) partySend("PLAYER_FALLEN", {
