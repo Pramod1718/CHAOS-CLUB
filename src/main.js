@@ -725,18 +725,23 @@ function updatePickups(dt) {
   }
 }
 
-function spawnHazard() {
-  const axis = matchRandom() < 0.5 ? "x" : "z";
-  const lane = (Math.floor(matchRandom() * 7) - 3) * grid.stride;
-  const fromNegative = matchRandom() < 0.5;
+function spawnHazard(sharedEvent = null) {
+  const axis = sharedEvent?.axis ?? (matchRandom() < 0.5 ? "x" : "z");
+  const lane = Number.isFinite(sharedEvent?.lane) ? sharedEvent.lane : (Math.floor(matchRandom() * 7) - 3) * grid.stride;
+  const fromNegative = typeof sharedEvent?.fromNegative === "boolean" ? sharedEvent.fromNegative : matchRandom() < 0.5;
   const start = fromNegative ? -grid.width / 2 - 1 : grid.width / 2 + 1;
-  const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
+  const speed = Number.isFinite(sharedEvent?.speed) ? sharedEvent.speed : (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
   const material = new THREE.MeshStandardMaterial({ color: 0xff6e64, roughness: 0.42, metalness: 0.04, emissive: 0x8f211b, emissiveIntensity: 0.38 });
   const mesh = new THREE.Mesh(hazardGeometry, material);
   const ring = new THREE.Mesh(hazardRingGeometry, hazardRingMaterial);
   const x = axis === "x" ? start : lane;
   const z = axis === "z" ? start : lane;
   mesh.position.set(x, 0.63, z);
+  if (Number.isFinite(sharedEvent?.spawnAt)) {
+    const age = Math.max(0, (Date.now() - sharedEvent.spawnAt) / 1000);
+    if (axis === "x") mesh.position.x += speed * age;
+    else mesh.position.z += speed * age;
+  }
   ring.position.copy(mesh.position);
   ring.rotation.x = Math.PI / 2;
   mesh.castShadow = true;
@@ -1004,6 +1009,7 @@ function connectPartyServer() {
         setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
       } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
       else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
+      else if (message.type === "HAZARD_SPAWN" && state.running && state.mode === "dodge") spawnHazard(message);
       else if (message.type === "MOVE_CORRECT") {
         if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
           character.position.set(message.x, message.y, message.z);
@@ -1456,7 +1462,7 @@ function updateGame(dt) {
       state.nextWaveAt += WAVE_INTERVAL;
     }
   } else if (state.mode === "dodge") {
-    if (state.elapsed >= state.nextHazardAt) {
+    if (!partyRoomCode && state.elapsed >= state.nextHazardAt) {
       spawnHazard();
       state.nextHazardAt += Math.max(620, 1180 - state.elapsed * 0.006);
     }
