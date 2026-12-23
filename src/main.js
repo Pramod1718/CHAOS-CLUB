@@ -806,6 +806,18 @@ function updateHazards(dt) {
   }
 }
 
+function applySharedTileWave(message) {
+  if (!Array.isArray(message.tileIds)) return;
+  const ids = [...new Set(message.tileIds)].filter((id) => Number.isInteger(id) && id >= 0 && id < tiles.length);
+  if (!ids.length) return;
+  state.wave = Number.isInteger(message.wave) ? message.wave : state.wave + 1;
+  waveValue.textContent = String(state.wave).padStart(2, "0");
+  const warningDelay = Number.isFinite(message.warningAt) ? Math.max(0, message.warningAt - Date.now()) : WARNING_DURATION;
+  for (const id of ids) setTileState(tiles[id], "warning", elapsedTime + warningDelay);
+  audio.play("warning");
+  statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
+}
+
 function startWave() {
   state.wave += 1;
   waveValue.textContent = String(state.wave).padStart(2, "0");
@@ -1032,6 +1044,7 @@ function connectPartyServer() {
         setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
       } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
       else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
+      else if (message.type === "TILE_WAVE" && state.running && state.mode === "fall") applySharedTileWave(message);
       else if (message.type === "HAZARD_SPAWN" && state.running && state.mode === "dodge") spawnHazard(message);
       else if (message.type === "PICKUP_SPAWN" && state.running && state.mode === "speed") spawnPickup(message);
       else if (message.type === "PICKUP_COLLECTED" && state.running && state.mode === "speed") applySharedPickupCollection(message);
@@ -1486,7 +1499,7 @@ function updateGame(dt) {
   timeValue.textContent = String(Math.ceil(remaining));
   if (state.mode === "fall") {
     updateTiles(elapsedTime);
-    if (state.elapsed >= state.nextWaveAt) {
+    if (!partyRoomCode && state.elapsed >= state.nextWaveAt) {
       startWave();
       state.nextWaveAt += WAVE_INTERVAL;
     }
