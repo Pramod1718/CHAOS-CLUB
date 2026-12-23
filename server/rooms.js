@@ -110,6 +110,18 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     room.eventTimers.add(timer);
     timer.unref?.();
   }
+  function finishFallMatch(room) {
+    if (!room.matchActive || room.matchMode !== "fall") return;
+    room.matchActive = false;
+    clearRoomTimers(room);
+    const winners = [...(room.alivePlayers ?? [])];
+    const result = {
+      mode: "fall",
+      winnerIds: winners,
+      players: [...room.players.keys()].map((id) => ({ playerId: id, alive: room.alivePlayers.has(id) }))
+    };
+    for (const id of room.players.keys()) send(clients.get(id), "MATCH_RESULTS", result);
+  }
   function connect(socket) {
     const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
     clients.set(client.id, client);
@@ -163,6 +175,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.pickupsSpawned = 0;
           room.pickupsCollected = 0;
           room.pickupsActive = new Map();
+          room.alivePlayers = new Set(room.players.keys());
           for (const memberId of room.players.keys()) {
             const member = clients.get(memberId);
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
@@ -177,9 +190,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           if (room.matchTimer) clearTimeout(room.matchTimer);
           room.matchTimer = setTimeout(() => {
             if (rooms.get(room.code) !== room || !room.matchActive) return;
-            room.matchActive = false;
-            clearRoomTimers(room);
-            for (const id of room.players.keys()) send(clients.get(id), "MATCH_TIME_UP", { mode: room.matchMode });
+            if (room.matchMode === "fall") {
+              finishFallMatch(room);
+            } else {
+              room.matchActive = false;
+              clearRoomTimers(room);
+              for (const id of room.players.keys()) send(clients.get(id), "MATCH_TIME_UP", { mode: room.matchMode });
+            }
           }, Math.max(0, room.startAt + matchDurationMs - Date.now()));
           room.matchTimer.unref?.();
           return;
@@ -204,8 +221,26 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           }
           return;
         }
+        if (message.type === "PLAYER_FALLEN") {
+          if (!room.matchActive || room.matchMode !== "fall" || !room.alivePlayers?.has(client.id)) return;
+          const x = Number(message.x), y = Number(message.y), z = Number(message.z);
+          if (![x, y, z].every(Number.isFinite) || y >= -2.3 || Math.abs(x) > 6.2 || Math.abs(z) > 6.2) return;
+          const now = Date.now();
+          const previous = client.position;
+          const elapsedSeconds = client.lastMoveAt ? Math.max(0.045, Math.min(0.25, (now - client.lastMoveAt) / 1000)) : 0.25;
+          const horizontalDistance = Math.hypot(x - previous.x, z - previous.z);
+          const verticalDistance = Math.abs(y - previous.y);
+          if (horizontalDistance > 13.5 * elapsedSeconds + 0.65 || verticalDistance > 14 * elapsedSeconds + 0.7) return;
+          client.lastMoveAt = now;
+          client.position = { ...previous, x, y, z };
+          room.alivePlayers.delete(client.id);
+          const elimination = { playerId: client.id, reason: "fell", aliveCount: room.alivePlayers.size };
+          for (const id of room.players.keys()) send(clients.get(id), "PLAYER_ELIMINATED", elimination);
+          if (room.alivePlayers.size <= 1) finishFallMatch(room);
+          return;
+        }
         if (message.type === "MOVE") {
-          if (!room.matchActive) return;
+          if (!room.matchActive || (room.matchMode === "fall" && !room.alivePlayers?.has(client.id))) return;
           const now = Date.now();
           if (now - (client.lastMoveAt || 0) < 45) return;
           const x = Number(message.x), y = Number(message.y), z = Number(message.z), rotation = Number(message.rotation);
