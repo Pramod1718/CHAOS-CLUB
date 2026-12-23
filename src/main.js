@@ -50,6 +50,9 @@ const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
 const jumpButton = document.querySelector("#jump-button");
 const dashButton = document.querySelector("#dash-button");
+const roundProgress = document.querySelector("#round-progress");
+const roundProgressFill = document.querySelector("#round-progress-fill");
+const dashStatus = document.querySelector("#dash-status");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bdcf2);
@@ -312,6 +315,34 @@ const cameraTarget = new THREE.Vector3(0, 1.2, 0);
 const cameraDesired = new THREE.Vector3();
 let elapsedTime = 0;
 
+function updateMatchFeedback() {
+  const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
+  const remainingSeconds = Math.ceil(remaining);
+  roundProgress.setAttribute("aria-valuenow", String(remainingSeconds));
+  roundProgressFill.style.transform = `scaleX(${remaining / GAME_DURATION})`;
+
+  const cooldown = Math.max(0, state.dashReadyAt - elapsedTime);
+  const dashAvailable = state.running && !state.paused && state.countdownRemaining <= 0 && cooldown <= 0;
+  dashButton.disabled = !dashAvailable;
+  if (dashAvailable) {
+    dashStatus.textContent = "DASH READY";
+    dashStatus.classList.add("is-ready");
+    dashButton.textContent = "DASH";
+  } else if (state.running && state.countdownRemaining > 0) {
+    dashStatus.textContent = "DASH LOCKED";
+    dashStatus.classList.remove("is-ready");
+    dashButton.textContent = "WAIT";
+  } else if (state.running && !state.paused && cooldown > 0) {
+    dashStatus.textContent = `DASH ${(cooldown / 1000).toFixed(1)}s`;
+    dashStatus.classList.remove("is-ready");
+    dashButton.textContent = `${(cooldown / 1000).toFixed(1)}s`;
+  } else {
+    dashStatus.textContent = state.paused ? "DASH PAUSED" : "DASH READY";
+    dashStatus.classList.toggle("is-ready", !state.running);
+    dashButton.textContent = "DASH";
+  }
+}
+
 function setTileState(tile, nextState, now = elapsedTime) {
   tile.userData.state = nextState;
   const material = tile.material;
@@ -478,6 +509,7 @@ function resetArena() {
   for (const tile of tiles) setTileState(tile, "safe");
   state.elapsed = 0;
   state.countdownRemaining = 0;
+  updateMatchFeedback();
   countdownOverlay.hidden = true;
   lastTileDropSoundAt = -Infinity;
   state.nextWaveAt = WAVE_INTERVAL;
@@ -683,6 +715,7 @@ function dash() {
   state.velocityZ = direction.y * 10;
   state.dashUntil = elapsedTime + 220;
   state.dashReadyAt = elapsedTime + 1250;
+  updateMatchFeedback();
   audio.play("dash");
   statusValue.textContent = "DASH!";
 }
@@ -798,7 +831,10 @@ function updateGame(dt) {
       statusValue.textContent = "GO!";
     }
     if (state.countdownRemaining === 0) countdownOverlay.hidden = true;
-    else return;
+    else {
+      updateMatchFeedback();
+      return;
+    }
   }
   state.elapsed += dt * 1000;
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
@@ -818,6 +854,7 @@ function updateGame(dt) {
   updatePlayer(dt);
   if (state.mode === "dodge") updateHazards(dt);
   if (remaining <= 0 && !state.falling) finishGame(true);
+  updateMatchFeedback();
 }
 
 function resize() {
@@ -917,6 +954,7 @@ function render() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
   updateGame(dt);
+  updateMatchFeedback();
   updateParticles(dt);
   updateCamera(dt);
   clouds.forEach((cloud, index) => {
