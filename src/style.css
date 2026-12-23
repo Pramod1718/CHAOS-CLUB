@@ -576,3 +576,5 @@ button { font: inherit; }
 .party-local-note { display: block; margin: 12px auto 0; color: #8798a7; font-size: 8px; font-weight: 700; line-height: 1.5; }
 .party-close { margin-top: 12px; padding: 8px 12px; border: 0; color: #8094a5; background: transparent; cursor: pointer; font-size: 8px; font-weight: 1000; letter-spacing: 1px; }
 @media (max-width: 440px) { .party-dialog { padding: 20px 16px 15px; } .party-dialog h2 { font-size: 35px; } .party-action { padding: 8px 9px; } }
+
+.party-start[hidden] { display: none !important; }
