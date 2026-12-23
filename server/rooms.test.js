@@ -318,3 +318,51 @@ test("Don't Fall tile waves use identical server-selected tiles for every player
   assert.ok(hostWave.tileIds.every((id) => Number.isInteger(id) && id >= 0 && id < 49));
   assert.equal(hostWave.warningAt - hostWave.spawnAt, 900);
 });
+
+
+test("Freeze signals are synchronized and server eliminates movement during FREEZE", async () => {
+  const manager = createRoomManager({
+    codeFactory: () => "FREEZE",
+    countdownMs: 0,
+    matchDurationMs: 3000,
+    freezeMoveDurationMs: 180,
+    freezeDurationMs: 800
+  });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "FREEZE", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "freeze" });
+  await new Promise((resolve) => setTimeout(resolve, 70));
+  const moveSignal = last(hostSocket, "FREEZE_SIGNAL");
+  assert.equal(moveSignal.signal, "MOVE");
+  assert.deepEqual(last(guestSocket, "FREEZE_SIGNAL"), moveSignal);
+  host.client.lastMoveAt = Date.now() - 60;
+  send(host, { type: "MOVE", x: 0.3, y: 0, z: 0, rotation: 0 });
+  assert.equal(last(hostSocket, "PLAYER_ELIMINATED"), undefined);
+  await new Promise((resolve) => setTimeout(resolve, 145));
+  const freezeSignal = last(hostSocket, "FREEZE_SIGNAL");
+  assert.equal(freezeSignal.signal, "FREEZE");
+  assert.deepEqual(last(guestSocket, "FREEZE_SIGNAL"), freezeSignal);
+  host.client.lastMoveAt = Date.now() - 60;
+  send(host, { type: "MOVE", x: 0.6, y: 0, z: 0, rotation: 0 });
+  assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
+  assert.equal(last(guestSocket, "PLAYER_ELIMINATED").reason, "moved-during-freeze");
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+  assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+});
+
+test("Freeze timeout declares all remaining players as winners", async () => {
+  const manager = createRoomManager({ codeFactory: () => "FRZEND", countdownMs: 0, matchDurationMs: 35 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "FRZEND", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "freeze" });
+  await new Promise((resolve) => setTimeout(resolve, 65));
+  const expected = [host.client.id, guest.client.id];
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, expected);
+  assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, expected);
+});
