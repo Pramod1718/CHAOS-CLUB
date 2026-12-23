@@ -77,6 +77,8 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
       const fromNegative = randomInt(0, 2) === 0;
       const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, elapsed / 18000));
       const event = { hazardId: ++room.hazardSequence, axis, laneIndex, fromNegative, speed, spawnAt };
+      room.activeHazards ??= new Map();
+      room.activeHazards.set(event.hazardId, event);
       for (const id of room.players.keys()) send(clients.get(id), "HAZARD_SPAWN", event);
       const nextAt = spawnAt + Math.max(620, 1180 - elapsed * 0.006);
       if (nextAt < room.startAt + matchDurationMs) scheduleHazard(room, nextAt);
@@ -121,6 +123,25 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
       players: [...room.players.keys()].map((id) => ({ playerId: id, alive: room.alivePlayers.has(id) }))
     };
     for (const id of room.players.keys()) send(clients.get(id), "MATCH_RESULTS", result);
+  }
+  function finishDodgeMatch(room) {
+    if (!room.matchActive || room.matchMode !== "dodge") return;
+    room.matchActive = false;
+    clearRoomTimers(room);
+    const winners = [...(room.alivePlayers ?? [])];
+    const result = {
+      mode: "dodge",
+      winnerIds: winners,
+      players: [...room.players.keys()].map((id) => ({ playerId: id, alive: room.alivePlayers.has(id) }))
+    };
+    for (const id of room.players.keys()) send(clients.get(id), "MATCH_RESULTS", result);
+  }
+  function eliminateDodgePlayer(room, client) {
+    if (!room.alivePlayers?.has(client.id)) return;
+    room.alivePlayers.delete(client.id);
+    const elimination = { playerId: client.id, reason: "hazard", aliveCount: room.alivePlayers.size };
+    for (const id of room.players.keys()) send(clients.get(id), "PLAYER_ELIMINATED", elimination);
+    if (room.alivePlayers.size <= 1) finishDodgeMatch(room);
   }
   function connect(socket) {
     const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
@@ -176,6 +197,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.pickupsCollected = 0;
           room.pickupsActive = new Map();
           room.alivePlayers = new Set(room.players.keys());
+          room.activeHazards = new Map();
           for (const memberId of room.players.keys()) {
             const member = clients.get(memberId);
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
@@ -192,6 +214,8 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
             if (rooms.get(room.code) !== room || !room.matchActive) return;
             if (room.matchMode === "fall") {
               finishFallMatch(room);
+            } else if (room.matchMode === "dodge") {
+              finishDodgeMatch(room);
             } else {
               room.matchActive = false;
               clearRoomTimers(room);
@@ -240,7 +264,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           return;
         }
         if (message.type === "MOVE") {
-          if (!room.matchActive || (room.matchMode === "fall" && !room.alivePlayers?.has(client.id))) return;
+          if (!room.matchActive || ((room.matchMode === "fall" || room.matchMode === "dodge") && !room.alivePlayers?.has(client.id))) return;
           const now = Date.now();
           if (now - (client.lastMoveAt || 0) < 45) return;
           const x = Number(message.x), y = Number(message.y), z = Number(message.z), rotation = Number(message.rotation);
@@ -257,6 +281,24 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           }
           client.lastMoveAt = now;
           client.position = { x, y, z, rotation: Math.atan2(Math.sin(rotation), Math.cos(rotation)) };
+          if (room.matchMode === "dodge" && client.position.y <= 0.95) {
+            const nowElapsed = Date.now();
+            for (const [hazardId, hazard] of room.activeHazards ?? []) {
+              const age = Math.max(0, (nowElapsed - hazard.spawnAt) / 1000);
+              const start = hazard.fromNegative ? -7.65 : 7.65;
+              const moving = start + hazard.speed * age;
+              if (Math.abs(moving) > 8.65) {
+                room.activeHazards.delete(hazardId);
+                continue;
+              }
+              const hazardX = hazard.axis === "x" ? moving : hazard.laneIndex * 1.92;
+              const hazardZ = hazard.axis === "z" ? moving : hazard.laneIndex * 1.92;
+              if (Math.hypot(client.position.x - hazardX, client.position.z - hazardZ) < 1.16) {
+                eliminateDodgePlayer(room, client);
+                break;
+              }
+            }
+          }
           for (const id of room.players.keys()) {
             if (id !== client.id) send(clients.get(id), "PLAYER_MOVE", {
               playerId: client.id,
