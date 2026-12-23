@@ -101,7 +101,7 @@ test("broadcasts one shared start timestamp and seed to every player", () => {
 });
 
 
-test("rejects impossible movement and sends the last accepted position back", () => {
+test("rejects impossible movement and sends the last accepted position back", async () => {
   const manager = createRoomManager({ codeFactory: () => "GUARD1" });
   const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
   const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
