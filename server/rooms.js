@@ -64,6 +64,31 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     room.eventTimers.add(timer);
     timer.unref?.();
   }
+  function schedulePickup(room, spawnAt) {
+    if (room.pickupsSpawned >= 12 || room.pickupsActive.size >= 5) return;
+    const timer = setTimeout(() => {
+      room.eventTimers?.delete(timer);
+      if (rooms.get(room.code) !== room || !room.matchActive || room.matchMode !== "speed") return;
+      let column = 3, row = 3;
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        column = randomInt(0, 7);
+        row = randomInt(0, 7);
+        const x = -5.76 + column * 1.92;
+        const z = -5.76 + row * 1.92;
+        if (![...room.pickupsActive.values()].every((pickup) => Math.hypot(pickup.x - x, pickup.z - z) > 1.2)) break;
+      }
+      const pickupId = ++room.pickupSequence;
+      const x = -5.76 + column * 1.92;
+      const z = -5.76 + row * 1.92;
+      const pickup = { pickupId, column, row, x, z };
+      room.pickupsActive.set(pickupId, pickup);
+      room.pickupsSpawned += 1;
+      for (const id of room.players.keys()) send(clients.get(id), "PICKUP_SPAWN", { pickupId, column, row, spawnAt });
+    }, Math.max(0, spawnAt - Date.now()));
+    room.eventTimers ??= new Set();
+    room.eventTimers.add(timer);
+    timer.unref?.();
+  }
   function connect(socket) {
     const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
     clients.set(client.id, client);
@@ -112,6 +137,10 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           clearRoomTimers(room);
           room.eventTimers = new Set();
           room.hazardSequence = 0;
+          room.pickupSequence = 0;
+          room.pickupsSpawned = 0;
+          room.pickupsCollected = 0;
+          room.pickupsActive = new Map();
           for (const memberId of room.players.keys()) {
             const member = clients.get(memberId);
             if (member) { member.position = { x: 0, y: 0, z: 0, rotation: 0 }; member.lastMoveAt = 0; }
@@ -120,6 +149,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.matchMode = mode;
           room.startAt = Date.now() + countdownMs;
           if (mode === "dodge") scheduleHazard(room, room.startAt + 950);
+          if (mode === "speed") for (let index = 0; index < 5; index += 1) schedulePickup(room, room.startAt + 150 + index * 100);
           for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode, seed: room.matchSeed, startAt: room.startAt });
           if (room.matchTimer) clearTimeout(room.matchTimer);
           room.matchTimer = setTimeout(() => {
@@ -129,6 +159,26 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
             for (const id of room.players.keys()) send(clients.get(id), "MATCH_TIME_UP", { mode: room.matchMode });
           }, Math.max(0, room.startAt + matchDurationMs - Date.now()));
           room.matchTimer.unref?.();
+          return;
+        }
+        if (message.type === "COLLECT_PICKUP") {
+          if (!room.matchActive || room.matchMode !== "speed") return;
+          const pickupId = Number(message.pickupId);
+          const pickup = room.pickupsActive.get(pickupId);
+          if (!pickup) return;
+          const distance = Math.hypot(client.position.x - pickup.x, client.position.z - pickup.z);
+          if (distance > 1.35) return;
+          room.pickupsActive.delete(pickupId);
+          room.pickupsCollected += 1;
+          const result = { pickupId, collectorId: client.id, collected: room.pickupsCollected, x: pickup.x, z: pickup.z };
+          for (const id of room.players.keys()) send(clients.get(id), "PICKUP_COLLECTED", result);
+          if (room.pickupsCollected >= 12) {
+            room.matchActive = false;
+            clearRoomTimers(room);
+            for (const id of room.players.keys()) send(clients.get(id), "MATCH_COMPLETED", { mode: "speed", winnerId: client.id, collected: room.pickupsCollected });
+          } else if (room.pickupsSpawned < 12) {
+            schedulePickup(room, Date.now() + 180);
+          }
           return;
         }
         if (message.type === "MOVE") {
