@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import "./style.css";
 import { createToyCharacter, animateToyCharacter } from "./game/character.js";
-import { createRoomCode, normalizePlayerName, upsertLobbyPlayer, removeLobbyPlayer } from "./game/lobby.js";
+import { normalizePlayerName } from "./game/lobby.js";
 import { createAudioSystem } from "./game/audio.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
@@ -868,16 +868,18 @@ function resetArena() {
 }
 
 
-const partyClientId = window.crypto?.randomUUID?.() ?? "p-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-const partyChannel = "BroadcastChannel" in window ? new BroadcastChannel("chaos-club-party-lobby-v1") : null;
+let partyClientId = window.crypto?.randomUUID?.() ?? "p-" + Math.random().toString(36).slice(2);
+let partySocket = null;
+let partyServerReady = false;
 let partyRoomCode = "";
 let partyIsHost = false;
 let partyIsReady = false;
 let partyPlayers = [];
 let partyJoinTimer = 0;
-function partyMessage(type, extra = {}) {
-  if (!partyChannel || !partyRoomCode) return;
-  partyChannel.postMessage({ type, roomCode: partyRoomCode, playerId: partyClientId, ...extra });
+function partySend(type, data = {}) {
+  if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return false;
+  partySocket.send(JSON.stringify({ type, ...data }));
+  return true;
 }
 function renderPartyLobby() {
   partyRoomCodeLabel.textContent = partyRoomCode || "------";
@@ -899,73 +901,88 @@ function renderPartyLobby() {
   }
 }
 function setPartyStatus(message) { partyStatus.textContent = message; }
-function openPartyLobby() {
-  if (state.running) return;
-  overlay.classList.add("is-hidden"); partyOverlay.hidden = false; renderPartyLobby();
-  setPartyStatus(!partyChannel ? "This browser does not support local room sharing. Try a current browser." : partyRoomCode ? "Connected to this local room." : "Create a room or enter a code to join.");
-}
-function closePartyLobby() { partyOverlay.hidden = true; overlay.classList.remove("is-hidden"); }
 function clearPartyRoom(message = "You left the room.") {
   if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
   partyJoinTimer = 0; partyRoomCode = ""; partyIsHost = false; partyIsReady = false; partyPlayers = []; partyNameInput.disabled = false;
   renderPartyLobby(); setPartyStatus(message);
 }
-function createPartyRoom() {
-  if (!partyChannel) { setPartyStatus("Local room sharing is not supported in this browser."); return; }
-  if (partyRoomCode) leavePartyRoom();
-  partyRoomCode = createRoomCode(); partyIsHost = true; partyIsReady = true;
-  partyPlayers = [{ id: partyClientId, name: normalizePlayerName(partyNameInput.value), host: true, ready: true }];
-  partyNameInput.disabled = true; renderPartyLobby(); setPartyStatus("Room created. Open another tab on this same site to join.");
+function connectPartyServer() {
+  if (partySocket?.readyState === WebSocket.OPEN && partyServerReady) return Promise.resolve(true);
+  if (partySocket?.readyState === WebSocket.CONNECTING) return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => partyServerReady ? resolve(true) : Date.now() - started > 5000 ? resolve(false) : window.setTimeout(check, 100);
+    check();
+  });
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  partySocket = new WebSocket(scheme + "//" + location.hostname + ":3001");
+  setPartyStatus("Connecting to the party server...");
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
+    const timeout = window.setTimeout(() => finish(false), 5000);
+    partySocket.addEventListener("open", () => { window.clearTimeout(timeout); setPartyStatus("Connected to the party server."); }, { once: true });
+    partySocket.addEventListener("error", () => { window.clearTimeout(timeout); finish(false); setPartyStatus("Party server unavailable. Start the lobby server on port 3001."); }, { once: true });
+    partySocket.addEventListener("close", () => {
+      partyServerReady = false;
+      if (partyRoomCode) clearPartyRoom("Connection lost. Reconnect to the party server.");
+    });
+    partySocket.addEventListener("message", (event) => {
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === "WELCOME") { partyServerReady = true; partyClientId = message.playerId; finish(true); }
+      else if (message.type === "ROOM_STATE") {
+        if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+        partyJoinTimer = 0; partyRoomCode = message.code; partyPlayers = Array.isArray(message.players) ? message.players.slice(0, 8) : [];
+        partyIsHost = message.hostId === partyClientId;
+        partyIsReady = Boolean(partyPlayers.find((player) => player.id === partyClientId)?.ready);
+        partyNameInput.disabled = true; renderPartyLobby();
+        setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
+      } else if (message.type === "ROOM_CLOSED") clearPartyRoom("The host closed this room.");
+      else if (message.type === "ERROR") {
+        if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+        partyJoinTimer = 0; partyNameInput.disabled = false;
+        setPartyStatus(message.message || "The party server returned an error.");
+      }
+    });
+  });
 }
-function joinPartyRoom() {
-  if (!partyChannel) { setPartyStatus("Local room sharing is not supported in this browser."); return; }
+async function openPartyLobby() {
+  if (state.running) return;
+  overlay.classList.add("is-hidden"); partyOverlay.hidden = false; renderPartyLobby();
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server, then refresh this page."); return; }
+  if (partyRoomCode) setPartyStatus("Connected to your party room.");
+}
+function closePartyLobby() { partyOverlay.hidden = true; overlay.classList.remove("is-hidden"); }
+async function createPartyRoom() {
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
+  if (partyRoomCode) partySend("LEAVE");
+  clearPartyRoom("Creating your room...");
+  partyNameInput.disabled = true;
+  partySend("CREATE", { name: normalizePlayerName(partyNameInput.value) });
+}
+async function joinPartyRoom() {
   const code = partyCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
   if (code.length !== 6) { setPartyStatus("Enter a six-character room code."); return; }
-  if (partyRoomCode) leavePartyRoom();
-  partyRoomCode = code; partyIsHost = false; partyIsReady = false;
-  partyPlayers = [{ id: partyClientId, name: normalizePlayerName(partyNameInput.value), host: false, ready: false }];
-  partyNameInput.disabled = true; partyMessage("JOIN", { player: partyPlayers[0] }); setPartyStatus("Looking for that room in another tab...");
-  if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
+  if (partyRoomCode) partySend("LEAVE");
+  clearPartyRoom("Joining room...");
+  partyNameInput.disabled = true;
+  partySend("JOIN", { code, name: normalizePlayerName(partyNameInput.value) });
   partyJoinTimer = window.setTimeout(() => {
-    if (!partyIsHost && partyRoomCode === code && partyPlayers.length === 1) clearPartyRoom("No host found for that code. Check the code and make sure the host tab is open.");
-  }, 1800);
-  renderPartyLobby();
+    if (!partyRoomCode) { partyNameInput.disabled = false; setPartyStatus("No response from the server. Try again."); }
+  }, 5000);
 }
 function leavePartyRoom() {
   if (!partyRoomCode) return;
-  if (partyIsHost) partyMessage("CLOSE"); else partyMessage("LEAVE");
+  partySend("LEAVE");
   clearPartyRoom("You left the room.");
-}
-if (partyChannel) {
-  partyChannel.addEventListener("message", (event) => {
-    const message = event.data;
-    if (!message || typeof message !== "object" || !message.roomCode || message.roomCode !== partyRoomCode || message.playerId === partyClientId) return;
-    if (partyIsHost && message.type === "JOIN" && message.player?.id) {
-      if (partyPlayers.length >= 8 && !partyPlayers.some((player) => player.id === message.player.id)) {
-        partyMessage("FULL", { targetId: message.player.id });
-      } else {
-        partyPlayers = upsertLobbyPlayer(partyPlayers, { id: message.player.id, name: normalizePlayerName(message.player.name), host: false, ready: false });
-        partyMessage("STATE", { players: partyPlayers }); setPartyStatus("Room is open. Share the code with your party."); renderPartyLobby();
-      }
-    } else if (partyIsHost && message.type === "READY") {
-      partyPlayers = upsertLobbyPlayer(partyPlayers, { id: message.playerId, ready: Boolean(message.ready) }); partyMessage("STATE", { players: partyPlayers }); renderPartyLobby();
-    } else if (partyIsHost && message.type === "LEAVE") {
-      partyPlayers = removeLobbyPlayer(partyPlayers, message.playerId); partyMessage("STATE", { players: partyPlayers }); renderPartyLobby();
-    } else if (!partyIsHost && message.type === "STATE" && Array.isArray(message.players)) {
-      if (partyJoinTimer) window.clearTimeout(partyJoinTimer); partyJoinTimer = 0; partyPlayers = message.players.slice(0, 8);
-      partyIsReady = Boolean(partyPlayers.find((player) => player.id === partyClientId)?.ready); renderPartyLobby(); setPartyStatus("Connected. Waiting for your party.");
-    } else if (!partyIsHost && message.type === "FULL" && message.targetId === partyClientId) {
-      clearPartyRoom("That room is full. A room can hold up to eight players.");
-    } else if (!partyIsHost && message.type === "CLOSE") clearPartyRoom("The host closed this room.");
-  });
 }
 partyCreateButton.addEventListener("click", createPartyRoom);
 partyJoinButton.addEventListener("click", joinPartyRoom);
 partyReadyButton.addEventListener("click", () => {
   if (!partyRoomCode) return;
   partyIsReady = !partyIsReady;
-  if (partyIsHost) { partyPlayers = upsertLobbyPlayer(partyPlayers, { id: partyClientId, ready: partyIsReady }); partyMessage("STATE", { players: partyPlayers }); renderPartyLobby(); }
-  else { partyMessage("READY", { ready: partyIsReady }); renderPartyLobby(); }
+  partySend("READY", { ready: partyIsReady });
 });
 partyLeaveButton.addEventListener("click", leavePartyRoom);
 partyCopyButton.addEventListener("click", async () => {
@@ -1499,8 +1516,8 @@ syncDailyUI();
 applyCharacter();
 
 window.addEventListener("beforeunload", () => {
-  if (partyRoomCode) { if (partyIsHost) partyMessage("CLOSE"); else partyMessage("LEAVE"); }
-  partyChannel?.close();
+  if (partyRoomCode) partySend("LEAVE");
+  partySocket?.close();
   resizeObserver.disconnect();
   renderer.setAnimationLoop(null);
   audio.dispose();
