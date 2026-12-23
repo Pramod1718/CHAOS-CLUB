@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -68,4 +68,12 @@ test("extra suit colours unlock at their XP milestones", async () => {
   assert.ok(getUnlockedColorIds(35).includes("gold"));
   assert.ok(!getUnlockedColorIds(34).includes("gold"));
   assert.ok(getUnlockedColorIds(75).includes("mint"));
+});
+
+
+test("achievements unlock from persistent career milestones", () => {
+  assert.deepEqual(getUnlockedAchievementIds({ roundsPlayed: 0, wins: 0, bestSurvival: 0, xp: 0 }), []);
+  assert.deepEqual(getUnlockedAchievementIds({ roundsPlayed: 5, wins: 3, bestSurvival: 45, xp: 100 }), [
+    "first-finish", "club-regular", "triple-champ", "full-run", "xp-collector"
+  ]);
 });
