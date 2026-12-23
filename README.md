@@ -74,3 +74,6 @@ A UTC-date-based daily challenge rotates between completing a round, surviving a
 
 
 - **Freeze!:** move while the signal says MOVE, then stop completely when FREEZE appears. A movement input during a freeze ends the round. Survive for 45 seconds to win.
+
+
+- **Memory Mayhem:** watch a sequence of four glowing pads, then repeat it using the on-screen pads or keyboard keys 1–4. Each completed pattern adds another step, up to eight. A wrong pad ends the round; survive the 45-second timer to win.
