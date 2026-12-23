@@ -15,6 +15,8 @@ import {
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
+const countdownOverlay = document.querySelector("#countdown-overlay");
+const countdownValue = document.querySelector("#countdown-value");
 const timeValue = document.querySelector("#time-value");
 const waveValue = document.querySelector("#wave-value");
 const statusValue = document.querySelector("#status-value");
@@ -300,7 +302,8 @@ const state = {
   bestTime: 0,
   mode: "fall",
   nextHazardAt: 950,
-  hazardsDodged: 0
+  hazardsDodged: 0,
+  countdownRemaining: 0
 };
 
 const clock = new THREE.Clock();
@@ -473,6 +476,8 @@ function resetArena() {
   clearHazards();
   for (const tile of tiles) setTileState(tile, "safe");
   state.elapsed = 0;
+  state.countdownRemaining = 0;
+  countdownOverlay.hidden = true;
   lastTileDropSoundAt = -Infinity;
   state.nextWaveAt = WAVE_INTERVAL;
   state.nextHazardAt = 950;
@@ -525,8 +530,12 @@ function startGame() {
   state.paused = false;
   resetArena();
   state.running = true;
+  state.countdownRemaining = 3.45;
+  countdownValue.textContent = "3";
+  countdownOverlay.hidden = false;
   audio.unlock();
   audio.startMusic();
+  pauseButton.textContent = "PAUSE";
   pauseButton.hidden = false;
   state.finished = false;
   hideOverlay();
@@ -536,6 +545,8 @@ function finishGame(won) {
   if (state.finished) return;
   state.finished = true;
   state.running = false;
+  state.countdownRemaining = 0;
+  countdownOverlay.hidden = true;
   audio.play(won ? "win" : "lose");
   audio.stopMusic();
   state.paused = false;
@@ -545,11 +556,15 @@ function finishGame(won) {
   state.velocityZ = 0;
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
   state.bestTime = Math.max(state.bestTime, survived);
+  const performanceLine = state.mode === "fall"
+    ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
+    : `Hazards dodged: ${state.hazardsDodged}`;
+  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. Best survival: ${state.bestTime}s.`;
   statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
-    won ? (state.mode === "fall" ? "45 seconds survived. The whole arena is cheering for you." : "You dodged the chaos for 45 seconds. Nice moves!") : "You stayed in for " + survived + " seconds. Give it another run.",
+    resultCopy,
     "PLAY AGAIN"
   );
 }
@@ -563,6 +578,7 @@ function pauseGame() {
   state.move = { x: 0, y: 0 };
   resetJoystick();
   pauseOverlay.hidden = false;
+  countdownOverlay.hidden = true;
   pauseButton.textContent = "RESUME";
   statusValue.textContent = "GAME PAUSED";
 }
@@ -572,8 +588,12 @@ function resumeGame() {
   state.paused = false;
   audio.resume();
   pauseOverlay.hidden = true;
+  if (state.countdownRemaining > 0) {
+    countdownOverlay.hidden = false;
+    countdownValue.textContent = state.countdownRemaining > 0.45 ? String(Math.ceil(state.countdownRemaining - 0.45)) : "GO!";
+  }
   pauseButton.textContent = "PAUSE";
-  statusValue.textContent = state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!";
+  statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
 }
 
 function togglePause() {
@@ -594,6 +614,8 @@ function quitToMenu() {
   state.running = false;
   state.paused = false;
   state.finished = false;
+  state.countdownRemaining = 0;
+  countdownOverlay.hidden = true;
   audio.stopMusic();
   pauseOverlay.hidden = true;
   resetArena();
@@ -637,7 +659,7 @@ window.addEventListener("keyup", (event) => {
 });
 
 function jump() {
-  if (!state.running || state.falling || state.jumpHeight > 0.04) return;
+  if (!state.running || state.countdownRemaining > 0 || state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
   spawnBurst(character.position.x, 0.06, character.position.z, particleColors.white, 7, 1.0);
   audio.play("jump");
@@ -645,7 +667,7 @@ function jump() {
 }
 
 function dash() {
-  if (!state.running || elapsedTime < state.dashReadyAt) return;
+  if (!state.running || state.countdownRemaining > 0 || elapsedTime < state.dashReadyAt) return;
   const input = getKeyboardInput();
   if (!input.x && !input.y) return;
   const forwardX = Math.sin(state.cameraYaw);
@@ -761,6 +783,18 @@ function updateGame(dt) {
       halo.rotation.z += dt * 0.28;
     }
     return;
+  }
+  if (state.countdownRemaining > 0) {
+    state.countdownRemaining = Math.max(0, state.countdownRemaining - dt);
+    if (state.countdownRemaining > 0.45) {
+      countdownValue.textContent = String(Math.ceil(state.countdownRemaining - 0.45));
+      statusValue.textContent = "GET READY!";
+    } else {
+      countdownValue.textContent = "GO!";
+      statusValue.textContent = "GO!";
+    }
+    if (state.countdownRemaining === 0) countdownOverlay.hidden = true;
+    else return;
   }
   state.elapsed += dt * 1000;
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
