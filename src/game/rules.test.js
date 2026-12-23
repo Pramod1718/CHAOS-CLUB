@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds, isFreezeInputViolation, getFreezeDuration, getNextFreezeDelay, createMemorySequence, evaluateMemoryTap } from "./rules.js";
+import { clamp, normalizeVector, tileIndexAt, hasSafeSupport, chooseWaveTiles, isHazardCollision, getUnlockedAchievementIds, isFreezeInputViolation, getFreezeDuration, getNextFreezeDelay, createMemorySequence, evaluateMemoryTap, getLootValue, addLootScore } from "./rules.js";
 
 test("clamp keeps a value inside its bounds", () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -104,4 +104,16 @@ test("memory input advances only when the selected pad matches", () => {
   assert.deepEqual(evaluateMemoryTap(sequence, 0, 2), { correct: true, complete: false, nextIndex: 1 });
   assert.deepEqual(evaluateMemoryTap(sequence, 1, 1), { correct: false, complete: false, nextIndex: 1 });
   assert.deepEqual(evaluateMemoryTap(sequence, 2, 3), { correct: true, complete: true, nextIndex: 3 });
+});
+
+
+test("loot drops use three clear point values", () => {
+  assert.equal(getLootValue(() => 0.2), 1);
+  assert.equal(getLootValue(() => 0.7), 3);
+  assert.equal(getLootValue(() => 0.95), 5);
+});
+
+test("loot score detects the target and supports collecting past it", () => {
+  assert.deepEqual(addLootScore(14, 3), { score: 17, complete: false });
+  assert.deepEqual(addLootScore(17, 5), { score: 22, complete: true });
 });
