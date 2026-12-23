@@ -1086,6 +1086,8 @@ function connectPartyServer() {
           finishGame(false);
         } else if (state.mode === "dodge") {
           statusValue.textContent = "A PLAYER WAS HIT! KEEP DODGING";
+        } else if (state.mode === "freeze") {
+          statusValue.textContent = "A PLAYER MOVED! KEEP STILL";
         }
       }
       else if (message.type === "MATCH_RESULTS" && state.running && (state.mode === "fall" || state.mode === "dodge" || state.mode === "freeze")) {
@@ -1589,7 +1591,7 @@ function updateGame(dt) {
     if (!partyRoomCode && pickups.length < 5) spawnPickup();
     updatePickups(dt);
   }
-  if (remaining <= 0 && !state.falling) finishGame(state.mode === "speed" ? state.pickupsCollected >= 12 : state.mode === "loot" ? state.lootScore >= 18 : true);
+  if (remaining <= 0 && !state.falling && !(partyRoomCode && state.mode === "freeze")) finishGame(state.mode === "speed" ? state.pickupsCollected >= 12 : state.mode === "loot" ? state.lootScore >= 18 : true);
   updateMatchFeedback();
 }
 
