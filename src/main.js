@@ -6,6 +6,7 @@ import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
 import { initializeCrazyGames } from "./game/crazygames.js";
 import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
+import { getGamepadMovement } from "./game/gamepad.js";
 import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
@@ -1420,9 +1421,13 @@ function quitToMenu() {
 
 function getKeyboardInput() {
   const keys = keyState;
-  const x = (keys.right || keys.d ? 1 : 0) - (keys.left || keys.a ? 1 : 0);
-  const y = (keys.down || keys.s ? 1 : 0) - (keys.up || keys.w ? 1 : 0);
-  return normalizeVector(x || state.move.x, y || state.move.y);
+  const keyboardX = (keys.right || keys.d ? 1 : 0) - (keys.left || keys.a ? 1 : 0);
+  const keyboardY = (keys.down || keys.s ? 1 : 0) - (keys.up || keys.w ? 1 : 0);
+  const gamepad = navigator.getGamepads?.()[0];
+  const gamepadMove = getGamepadMovement(gamepad?.axes);
+  const x = keyboardX || gamepadMove.x || state.move.x;
+  const y = keyboardY || gamepadMove.y || state.move.y;
+  return normalizeVector(x, y);
 }
 
 const keyState = { w: false, a: false, s: false, d: false, up: false, down: false, left: false, right: false };
