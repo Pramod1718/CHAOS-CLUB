@@ -245,6 +245,20 @@ test("Don't Fall rejects a fall report that has not crossed the fall threshold",
   assert.equal(guestSocket.messages.some((message) => message.type === "MATCH_RESULTS"), false);
 });
 
+test("Don't Fall timeout declares all players still alive as winners", async () => {
+  const manager = createRoomManager({ codeFactory: () => "FALL03", countdownMs: 0, matchDurationMs: 25 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "FALL03", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  const expected = [host.client.id, guest.client.id];
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, expected);
+  assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, expected);
+});
+
 test("Don't Fall tile waves use identical server-selected tiles for every player", async () => {
   const manager = createRoomManager({ codeFactory: () => "TILES1", countdownMs: 0, matchDurationMs: 7000 });
   const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
