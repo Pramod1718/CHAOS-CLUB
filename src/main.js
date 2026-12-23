@@ -920,7 +920,7 @@ function connectPartyServer() {
     let settled = false;
     const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
     const timeout = window.setTimeout(() => finish(false), 5000);
-    partySocket.addEventListener("open", () => { window.clearTimeout(timeout); setPartyStatus("Connected to the party server."); }, { once: true });
+    partySocket.addEventListener("open", () => { setPartyStatus("Waiting for the party server handshake..."); }, { once: true });
     partySocket.addEventListener("error", () => { window.clearTimeout(timeout); finish(false); setPartyStatus("Party server unavailable. Start the lobby server on port 3001."); }, { once: true });
     partySocket.addEventListener("close", () => {
       partyServerReady = false;
