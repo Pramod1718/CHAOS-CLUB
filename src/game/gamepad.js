@@ -1,0 +1,12 @@
+export function getGamepadMovement(axes, deadzone = 0.18) {
+  if (!Array.isArray(axes) && !ArrayBuffer.isView(axes)) return { x: 0, y: 0 };
+  const rawX = Number(axes[0]) || 0;
+  const rawY = Number(axes[1]) || 0;
+  const magnitude = Math.hypot(rawX, rawY);
+  if (!Number.isFinite(magnitude) || magnitude < deadzone) return { x: 0, y: 0 };
+  const scale = Math.min(1, magnitude);
+  return {
+    x: (rawX / magnitude) * scale,
+    y: (rawY / magnitude) * scale
+  };
+}
