@@ -24,8 +24,8 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     const room = rooms.get(client.roomCode);
     client.roomCode = "";
     if (!room) return;
-    room.matchActive = false;
     if (room.hostId === client.id && closeHostRoom) {
+      room.matchActive = false;
       rooms.delete(room.code);
       for (const id of room.players.keys()) {
         const member = clients.get(id);
