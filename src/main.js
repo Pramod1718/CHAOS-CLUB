@@ -1320,6 +1320,9 @@ function finishGame(won) {
   memoryPanel.hidden = true;
   gameShell.classList.remove("memory-mode");
   audio.play(won ? "win" : "lose");
+  requestGamepadRumble(activeGamepad, won
+    ? { duration: 240, strongMagnitude: 0.32, weakMagnitude: 0.18 }
+    : { duration: 320, strongMagnitude: 0.48, weakMagnitude: 0.24 });
   audio.stopMusic();
   state.paused = false;
   pauseOverlay.hidden = true;
