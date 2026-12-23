@@ -22,6 +22,7 @@ export function getAvailableStorage(getStorage, fallback = createMemoryStorage()
     if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") return fallback;
     const probe = "__chaos_club_storage_probe__";
     storage.setItem(probe, "1");
+    storage.getItem(probe);
     storage.removeItem?.(probe);
     return storage;
   } catch {
