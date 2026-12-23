@@ -13,7 +13,8 @@ import {
   chooseWaveTiles,
   isHazardCollision,
   calculateRoundXp,
-  getUnlockedColorIds
+  getUnlockedColorIds,
+  getUnlockedAchievementIds
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
@@ -203,12 +204,19 @@ const suitColors = {
 const PROGRESS_KEY = "chaos-club-progress-v1";
 const xpValue = document.querySelector("#xp-value");
 const unlockHint = document.querySelector("#unlock-hint");
+const achievementCount = document.querySelector("#achievement-count");
+const achievementChips = [...document.querySelectorAll("[data-achievement]")];
 function loadProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
-    return { xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : 0 };
+    return {
+      xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : 0,
+      roundsPlayed: Number.isFinite(saved.roundsPlayed) ? Math.max(0, saved.roundsPlayed) : 0,
+      wins: Number.isFinite(saved.wins) ? Math.max(0, saved.wins) : 0,
+      bestSurvival: Number.isFinite(saved.bestSurvival) ? Math.max(0, saved.bestSurvival) : 0
+    };
   } catch {
-    return { xp: 0 };
+    return { xp: 0, roundsPlayed: 0, wins: 0, bestSurvival: 0 };
   }
 }
 let progression = loadProgress();
@@ -217,6 +225,13 @@ function saveProgress() {
 }
 function syncProgressUI() {
   const unlocked = getUnlockedColorIds(progression.xp);
+  const achievements = getUnlockedAchievementIds(progression);
+  achievementCount.textContent = `${achievements.length}/${achievementChips.length}`;
+  achievementChips.forEach((chip) => {
+    const earned = achievements.includes(chip.dataset.achievement);
+    chip.classList.toggle("is-unlocked", earned);
+    chip.setAttribute("aria-label", `${chip.title}: ${earned ? "unlocked" : "locked"}`);
+  });
   xpValue.textContent = `${progression.xp} XP`;
   colorButtons.forEach((button) => {
     const isUnlocked = unlocked.includes(button.dataset.color);
@@ -620,15 +635,31 @@ function finishGame(won) {
   state.velocityX = 0;
   state.velocityZ = 0;
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
+  const previousAchievements = new Set(getUnlockedAchievementIds(progression));
   const xpEarned = calculateRoundXp(survived, won);
   progression.xp += xpEarned;
+  progression.roundsPlayed += 1;
+  if (won) progression.wins += 1;
+  progression.bestSurvival = Math.max(progression.bestSurvival, survived);
+  const newAchievements = getUnlockedAchievementIds(progression)
+    .filter((id) => !previousAchievements.has(id));
   saveProgress();
   syncProgressUI();
   state.bestTime = Math.max(state.bestTime, survived);
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : `Hazards dodged: ${state.hazardsDodged}`;
-  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned} Club XP. Best survival: ${state.bestTime}s.`;
+  const achievementNames = {
+    "first-finish": "FIRST ROUND",
+    "club-regular": "CLUB REGULAR",
+    "triple-champ": "3 WINS",
+    "full-run": "FULL RUN",
+    "xp-collector": "100 XP"
+  };
+  const achievementLine = newAchievements.length
+    ? ` Achievement unlocked: ${newAchievements.map((id) => achievementNames[id]).join(", ")}!`
+    : "";
+  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned} Club XP. Best survival: ${state.bestTime}s.${achievementLine}`;
   statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
