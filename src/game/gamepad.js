@@ -20,3 +20,12 @@ export function getGamepadButtons(buttons) {
     dash: Boolean(buttons[1]?.pressed)
   };
 }
+
+export function getConnectedGamepad(gamepads) {
+  if (!gamepads || typeof gamepads.length !== "number") return null;
+  for (let i = 0; i < gamepads.length; i += 1) {
+    const gamepad = gamepads[i];
+    if (gamepad?.connected) return gamepad;
+  }
+  return null;
+}
