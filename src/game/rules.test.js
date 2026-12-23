@@ -53,3 +53,19 @@ test("isHazardCollision detects nearby hazards and lets a high jump clear them",
   assert.equal(isHazardCollision(0, 0, 0, 3, 0), false);
   assert.equal(isHazardCollision(0, 0, 1.2, 0, 0), false);
 });
+
+
+test("round XP rewards survival and a completion bonus", async () => {
+  const { calculateRoundXp } = await import("./rules.js");
+  assert.equal(calculateRoundXp(0, false), 5);
+  assert.equal(calculateRoundXp(30, false), 15);
+  assert.equal(calculateRoundXp(45, true), 30);
+});
+
+test("extra suit colours unlock at their XP milestones", async () => {
+  const { getUnlockedColorIds } = await import("./rules.js");
+  assert.deepEqual(getUnlockedColorIds(0), ["coral", "blue", "purple", "lime"]);
+  assert.ok(getUnlockedColorIds(35).includes("gold"));
+  assert.ok(!getUnlockedColorIds(34).includes("gold"));
+  assert.ok(getUnlockedColorIds(75).includes("mint"));
+});
