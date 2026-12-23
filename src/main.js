@@ -913,7 +913,7 @@ function updateRemotePlayers(dt) {
     remote.mesh.position.lerp(remote.target, 1 - Math.exp(-18 * dt));
     const yawDelta = Math.atan2(Math.sin(remote.targetYaw - remote.mesh.rotation.y), Math.cos(remote.targetYaw - remote.mesh.rotation.y));
     remote.mesh.rotation.y += yawDelta * (1 - Math.exp(-16 * dt));
-    animateToyCharacter(remote.mesh, { moveAmount: remote.mesh.position.distanceTo(remote.target) > 0.04 ? 0.65 : 0, time: elapsedTime / 1000 });
+    animateToyCharacter(remote.mesh, { moveAmount: remote.mesh.position.distanceTo(remote.target) > 0.04 ? 0.65 : 0 }, elapsedTime / 1000);
   }
 }
 function broadcastLocalPosition() {
