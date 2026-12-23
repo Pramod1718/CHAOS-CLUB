@@ -52,10 +52,10 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
       if (rooms.get(room.code) !== room || !room.matchActive || room.matchMode !== "dodge") return;
       const elapsed = Math.max(0, Date.now() - room.startAt - 950);
       const axis = randomInt(0, 2) === 0 ? "x" : "z";
-      const lane = (randomInt(0, 7) - 3) * 1.12;
+      const laneIndex = randomInt(0, 7) - 3;
       const fromNegative = randomInt(0, 2) === 0;
       const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, elapsed / 18000));
-      const event = { hazardId: ++room.hazardSequence, axis, lane, fromNegative, speed, spawnAt };
+      const event = { hazardId: ++room.hazardSequence, axis, laneIndex, fromNegative, speed, spawnAt };
       for (const id of room.players.keys()) send(clients.get(id), "HAZARD_SPAWN", event);
       const nextAt = spawnAt + Math.max(620, 1180 - elapsed * 0.006);
       if (nextAt < room.startAt + matchDurationMs) scheduleHazard(room, nextAt);
