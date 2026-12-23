@@ -790,6 +790,7 @@ function updateTiles(now) {
 
 function clearHazards() {
   clearPickups();
+  clearLoot();
   for (const hazard of hazards) {
     scene.remove(hazard.mesh);
     scene.remove(hazard.ring);
@@ -930,7 +931,7 @@ function finishGame(won) {
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
     : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
-    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : state.mode === "freeze" ? `Freeze signals survived: ${state.freezesSurvived}` : `Patterns completed: ${state.memoryRound - 1}`;
+    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : state.mode === "freeze" ? `Freeze signals survived: ${state.freezesSurvived}` : state.mode === "memory" ? `Patterns completed: ${state.memoryRound - 1}` : `Treasure points: ${state.lootScore}/18`;
   const achievementNames = {
     "first-finish": "FIRST ROUND",
     "club-regular": "CLUB REGULAR",
