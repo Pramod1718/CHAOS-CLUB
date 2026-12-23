@@ -328,3 +328,64 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .countdown-overlay strong { animation: none; }
 }
+
+
+/* Match timer and dash readiness */
+.match-feedback {
+  position: absolute;
+  z-index: 3;
+  top: 94px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(390px, 44%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.round-progress {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid #fff;
+  border-radius: 20px;
+  background: #294b6b55;
+  box-shadow: 0 3px 8px #294b6b25;
+}
+.round-progress-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9ce6b9, #ffd36e 65%, #ff9277);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 100ms linear;
+}
+.dash-status {
+  min-width: 88px;
+  padding: 6px 9px;
+  border: 2px solid #fff;
+  border-radius: 20px;
+  color: #fff;
+  background: #385a7dcc;
+  box-shadow: 0 3px 8px #294b6b25;
+  font-size: 8px;
+  font-weight: 1000;
+  letter-spacing: .8px;
+  text-align: center;
+}
+.dash-status.is-ready { color: #294b52; background: #c9f3d9; }
+.action-button:disabled {
+  opacity: .55;
+  filter: saturate(.65);
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .match-feedback { top: 75px; width: min(310px, 58%); gap: 6px; }
+  .round-progress { height: 8px; }
+  .dash-status { min-width: 76px; padding: 5px 7px; font-size: 7px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .match-feedback { top: 55px; }
+}
