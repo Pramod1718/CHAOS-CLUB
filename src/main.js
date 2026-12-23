@@ -727,7 +727,7 @@ function updatePickups(dt) {
 
 function spawnHazard(sharedEvent = null) {
   const axis = sharedEvent?.axis ?? (matchRandom() < 0.5 ? "x" : "z");
-  const lane = Number.isFinite(sharedEvent?.lane) ? sharedEvent.lane : (Math.floor(matchRandom() * 7) - 3) * grid.stride;
+  const lane = Number.isInteger(sharedEvent?.laneIndex) ? sharedEvent.laneIndex * grid.stride : (Math.floor(matchRandom() * 7) - 3) * grid.stride;
   const fromNegative = typeof sharedEvent?.fromNegative === "boolean" ? sharedEvent.fromNegative : matchRandom() < 0.5;
   const start = fromNegative ? -grid.width / 2 - 1 : grid.width / 2 + 1;
   const speed = Number.isFinite(sharedEvent?.speed) ? sharedEvent.speed : (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
