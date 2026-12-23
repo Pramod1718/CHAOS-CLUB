@@ -99,3 +99,36 @@ test("broadcasts one shared start timestamp and seed to every player", () => {
   assert.equal(Number.isInteger(hostStart.seed), true);
   assert.ok(hostStart.startAt >= Date.now() + 4500);
 });
+
+
+test("rejects impossible movement and sends the last accepted position back", () => {
+  const manager = createRoomManager({ codeFactory: () => "GUARD1" });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "GUARD1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  send(host, { type: "MOVE", x: 1, y: 0, z: 0, rotation: 0.2 });
+  const accepted = last(guestSocket, "PLAYER_MOVE");
+  assert.equal(accepted.x, 1);
+  send(host, { type: "MOVE", x: 6, y: 0, z: 0, rotation: 0.4 });
+  const correction = last(hostSocket, "MOVE_CORRECT");
+  assert.equal(correction.x, 1);
+  assert.equal(last(guestSocket, "PLAYER_MOVE").x, 1);
+});
+
+test("rejects out-of-arena positions and normalizes accepted facing angles", () => {
+  const manager = createRoomManager({ codeFactory: () => "GUARD2" });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "GUARD2", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  send(host, { type: "MOVE", x: 7, y: 0, z: 0, rotation: 0 });
+  assert.equal(last(hostSocket, "MOVE_CORRECT").x, 0);
+  send(host, { type: "MOVE", x: 0.5, y: 0, z: 0, rotation: 9 });
+  assert.ok(last(guestSocket, "PLAYER_MOVE").rotation <= Math.PI);
+  assert.ok(last(guestSocket, "PLAYER_MOVE").rotation >= -Math.PI);
+});
