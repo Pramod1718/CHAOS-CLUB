@@ -58,3 +58,8 @@ This is currently a local single-player prototype. Online multiplayer, rooms, ac
 ## Local progression
 
 Completed rounds award Club XP based on survival time, with a bonus for winning. GOLD unlocks at 35 XP and MINT unlocks at 75 XP. XP is stored locally in the current browser using localStorage, so it stays on that device and is not synced to an account or other devices. The original four suit colours remain available from the start.
+
+
+## Club achievements
+
+Five local achievements track your play history: finish your first round, play five rounds, win three rounds, survive a complete 45-second round, and earn 100 Club XP. Newly earned achievements are announced on the results screen. Achievement progress is stored with Club XP in the current browser and is not an online leaderboard or synced account.
