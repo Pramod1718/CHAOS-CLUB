@@ -48,3 +48,37 @@ test("host disconnect closes the room and guests are notified", () => {
   assert.equal(last(guestSocket, "ROOM_CLOSED").type, "ROOM_CLOSED");
   assert.equal(manager.roomCount, 0);
 });
+
+test("only the host starts a match after every guest is ready", () => {
+  const manager = createRoomManager({ codeFactory: () => "PLAY22" });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "PLAY22", name: "Guest" });
+  send(host, { type: "START_MATCH", mode: "dodge" });
+  assert.match(last(hostSocket, "ERROR").message, /everyone/i);
+  send(guest, { type: "READY", ready: true });
+  send(guest, { type: "START_MATCH", mode: "dodge" });
+  assert.match(last(guestSocket, "ERROR").message, /host/i);
+  send(host, { type: "START_MATCH", mode: "dodge" });
+  assert.equal(last(hostSocket, "MATCH_START").mode, "dodge");
+  assert.equal(last(guestSocket, "MATCH_START").mode, "dodge");
+});
+
+test("relays bounded player positions to other room members only during a match", () => {
+  const manager = createRoomManager({ codeFactory: () => "MOVE22" });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "MOVE22", name: "Guest" });
+  send(host, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  const hostId = last(hostSocket, "WELCOME").playerId;
+  send(host, { type: "MOVE", x: 2.5, y: 0.4, z: -1.25, rotation: 0.7 });
+  const update = last(guestSocket, "PLAYER_MOVE");
+  assert.equal(update.playerId, hostId);
+  assert.deepEqual([update.x, update.y, update.z, update.rotation], [2.5, 0.4, -1.25, 0.7]);
+  assert.equal(last(hostSocket, "PLAYER_MOVE"), undefined);
+  send(host, { type: "MOVE", x: 90, y: 0, z: 0, rotation: 0 });
+  assert.equal(last(guestSocket, "PLAYER_MOVE").x, 2.5);
+});
