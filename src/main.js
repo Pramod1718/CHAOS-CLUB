@@ -1066,6 +1066,7 @@ showOverlay(
 );
 setMode("fall");
 syncProgressUI();
+syncDailyUI();
 applyCharacter();
 
 window.addEventListener("beforeunload", () => {
