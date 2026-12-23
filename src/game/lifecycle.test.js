@@ -19,3 +19,15 @@ test("does not pause an idle, already paused, or finished match", () => {
 test("handles missing state safely", () => {
   assert.equal(shouldPauseForHiddenPage(true, null), false);
 });
+
+test("clears every held movement key when focus is lost", async () => {
+  const { clearMovementKeys } = await import("./lifecycle.js");
+  const keys = { w: true, a: false, s: true, d: true, up: false };
+  clearMovementKeys(keys);
+  assert.deepEqual(keys, { w: false, a: false, s: false, d: false, up: false });
+});
+
+test("safely ignores missing keyboard state", async () => {
+  const { clearMovementKeys } = await import("./lifecycle.js");
+  assert.doesNotThrow(() => clearMovementKeys(null));
+});
