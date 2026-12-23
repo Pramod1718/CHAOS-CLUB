@@ -17,6 +17,7 @@ import {
 const container = document.querySelector("#game-container");
 const countdownOverlay = document.querySelector("#countdown-overlay");
 const countdownValue = document.querySelector("#countdown-value");
+const countdownLabel = document.querySelector("#countdown-label");
 const timeValue = document.querySelector("#time-value");
 const waveValue = document.querySelector("#wave-value");
 const statusValue = document.querySelector("#status-value");
@@ -591,6 +592,7 @@ function resumeGame() {
   if (state.countdownRemaining > 0) {
     countdownOverlay.hidden = false;
     countdownValue.textContent = state.countdownRemaining > 0.45 ? String(Math.ceil(state.countdownRemaining - 0.45)) : "GO!";
+    countdownLabel.textContent = state.countdownRemaining > 0.45 ? "GET READY" : "START!";
   }
   pauseButton.textContent = "PAUSE";
   statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
@@ -788,9 +790,11 @@ function updateGame(dt) {
     state.countdownRemaining = Math.max(0, state.countdownRemaining - dt);
     if (state.countdownRemaining > 0.45) {
       countdownValue.textContent = String(Math.ceil(state.countdownRemaining - 0.45));
+      countdownLabel.textContent = "GET READY";
       statusValue.textContent = "GET READY!";
     } else {
       countdownValue.textContent = "GO!";
+      countdownLabel.textContent = "START!";
       statusValue.textContent = "GO!";
     }
     if (state.countdownRemaining === 0) countdownOverlay.hidden = true;
