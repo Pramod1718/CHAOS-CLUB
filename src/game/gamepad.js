@@ -29,3 +29,11 @@ export function getConnectedGamepad(gamepads) {
   }
   return null;
 }
+
+export function getGamepadLook(axes, deadzone = 0.2) {
+  if (!Array.isArray(axes) && !ArrayBuffer.isView(axes)) return 0;
+  const rawX = Number(axes[2]) || 0;
+  if (!Number.isFinite(rawX) || Math.abs(rawX) < deadzone) return 0;
+  const magnitude = Math.min(1, (Math.abs(rawX) - deadzone) / (1 - deadzone));
+  return Math.sign(rawX) * magnitude;
+}
