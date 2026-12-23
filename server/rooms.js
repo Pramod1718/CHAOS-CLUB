@@ -24,6 +24,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     const room = rooms.get(client.roomCode);
     client.roomCode = "";
     if (!room) return;
+    room.matchActive = false;
     if (room.hostId === client.id && closeHostRoom) {
       rooms.delete(room.code);
       for (const id of room.players.keys()) {
@@ -38,7 +39,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     else broadcast(room);
   }
   function connect(socket) {
-    const client = { id: randomUUID(), socket, roomCode: "" };
+    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0 };
     clients.set(client.id, client);
     send(client, "WELCOME", { playerId: client.id });
     return {
@@ -75,6 +76,34 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
         if (message.type === "READY") {
           room.players.get(client.id).ready = Boolean(message.ready);
           return broadcast(room);
+        }
+        if (message.type === "START_MATCH") {
+          if (room.hostId !== client.id) return send(client, "ERROR", { message: "Only the host can start the match." });
+          if ([...room.players.values()].some((player) => !player.ready)) return send(client, "ERROR", { message: "Everyone must be ready before starting." });
+          const allowedModes = new Set(["fall", "dodge", "speed", "freeze", "memory", "loot"]);
+          const mode = allowedModes.has(message.mode) ? message.mode : "fall";
+          room.matchActive = true;
+          for (const id of room.players.keys()) send(clients.get(id), "MATCH_START", { mode });
+          return;
+        }
+        if (message.type === "MOVE") {
+          if (!room.matchActive) return;
+          const now = Date.now();
+          if (now - (client.lastMoveAt || 0) < 45) return;
+          client.lastMoveAt = now;
+          const x = Number(message.x), y = Number(message.y), z = Number(message.z), rotation = Number(message.rotation);
+          if (![x, y, z, rotation].every(Number.isFinite)) return;
+          if (Math.abs(x) > 7 || Math.abs(z) > 7 || y < -5 || y > 4) return;
+          for (const id of room.players.keys()) {
+            if (id !== client.id) send(clients.get(id), "PLAYER_MOVE", {
+              playerId: client.id,
+              x: Math.max(-7, Math.min(7, x)),
+              y: Math.max(-5, Math.min(4, y)),
+              z: Math.max(-7, Math.min(7, z)),
+              rotation
+            });
+          }
+          return;
         }
         if (message.type === "LEAVE") leave(client);
       },
