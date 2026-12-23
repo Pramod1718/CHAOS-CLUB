@@ -174,6 +174,46 @@ test("broadcasts the same server-scheduled hazard to every player in Dodge Every
 });
 
 
+test("Dodge Everything collision is checked against the server hazard path and selects the survivor", async () => {
+  const manager = createRoomManager({ codeFactory: () => "DODGE1", countdownMs: 0, matchDurationMs: 3000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "DODGE1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "dodge" });
+  await new Promise((resolve) => setTimeout(resolve, 1020));
+  const hazard = last(hostSocket, "HAZARD_SPAWN");
+  assert.ok(hazard);
+  const age = Math.max(0, (Date.now() - hazard.spawnAt) / 1000);
+  const start = hazard.fromNegative ? -7.65 : 7.65;
+  const moving = start + hazard.speed * age;
+  const lane = hazard.laneIndex * 1.92;
+  const x = hazard.axis === "x" ? moving : lane;
+  const z = hazard.axis === "z" ? moving : lane;
+  host.client.position = { x, y: 0, z, rotation: 0 };
+  host.client.lastMoveAt = Date.now() - 55;
+  send(host, { type: "MOVE", x, y: 0, z, rotation: 0 });
+  assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
+  assert.equal(last(guestSocket, "PLAYER_ELIMINATED").reason, "hazard");
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+  assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+});
+
+test("Dodge Everything timeout declares players who avoided hazards as winners", async () => {
+  const manager = createRoomManager({ codeFactory: () => "DODGE2", countdownMs: 0, matchDurationMs: 25 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "DODGE2", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "dodge" });
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  const expected = [host.client.id, guest.client.id];
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, expected);
+  assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, expected);
+});
+
 test("speed pickups are shared and collection is validated and counted once", async () => {
   const manager = createRoomManager({ codeFactory: () => "ORB001", countdownMs: 0, matchDurationMs: 5000 });
   const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
