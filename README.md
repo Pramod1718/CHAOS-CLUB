@@ -27,6 +27,7 @@ Choose a mode from the start screen:
 ### Controls
 
 - Desktop: WASD or arrow keys to move, Space to jump, Shift to dash.
+- Gamepad: connect a standard browser-supported controller and use the left analog stick to move. Keyboard and touch controls remain available.
 - Mouse: drag inside the game view to rotate the camera.
 - Mobile: virtual joystick to move, JUMP and DASH touch buttons. Use the PAUSE button to pause, resume, restart the round, or return to the menu.
 - Pause: press Escape or P on desktop, or tap PAUSE on touch devices. The timer and hazards freeze until you resume.
