@@ -73,3 +73,14 @@ export function getUnlockedColorIds(xp) {
     ...(xp >= 75 ? ["mint"] : [])
   ];
 }
+
+
+export function getUnlockedAchievementIds(stats) {
+  return [
+    ...(stats.roundsPlayed >= 1 ? ["first-finish"] : []),
+    ...(stats.roundsPlayed >= 5 ? ["club-regular"] : []),
+    ...(stats.wins >= 3 ? ["triple-champ"] : []),
+    ...(stats.bestSurvival >= 45 ? ["full-run"] : []),
+    ...(stats.xp >= 100 ? ["xp-collector"] : [])
+  ];
+}
