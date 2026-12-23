@@ -151,3 +151,23 @@ test("server ends the match once its shared round clock expires", async () => {
   send(host, { type: "MOVE", x: 0.5, y: 0, z: 0, rotation: 0 });
   assert.equal(guestSocket.messages.filter((message) => message.type === "PLAYER_MOVE").length, priorMoves);
 });
+
+
+test("broadcasts the same server-scheduled hazard to every player in Dodge Everything", async () => {
+  const manager = createRoomManager({ codeFactory: () => "HAZARD", countdownMs: 0, matchDurationMs: 1800 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "HAZARD", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "dodge" });
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  const hostEvent = last(hostSocket, "HAZARD_SPAWN");
+  const guestEvent = last(guestSocket, "HAZARD_SPAWN");
+  assert.ok(hostEvent);
+  assert.deepEqual(guestEvent, hostEvent);
+  assert.equal(hostEvent.hazardId, 1);
+  assert.ok(["x", "z"].includes(hostEvent.axis));
+  assert.ok(Number.isFinite(hostEvent.lane));
+  assert.ok(Number.isFinite(hostEvent.speed));
+});
