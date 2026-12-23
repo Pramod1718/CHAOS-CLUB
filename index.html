@@ -32,6 +32,13 @@
           <button class="pause-button" id="pause-button" type="button" hidden aria-label="Pause game">PAUSE</button>
         </div>
 
+        <div class="match-feedback" aria-label="Round status">
+          <div class="round-progress" role="progressbar" aria-label="Round time remaining" aria-valuemin="0" aria-valuemax="45" aria-valuenow="45" id="round-progress">
+            <span class="round-progress-fill" id="round-progress-fill"></span>
+          </div>
+          <div class="dash-status" id="dash-status" aria-live="polite">DASH READY</div>
+        </div>
+
         <div class="screen-overlay" id="screen-overlay">
           <div class="dialog">
             <div class="dialog-kicker" id="dialog-kicker">WELCOME TO THE CLUB</div>
