@@ -2,6 +2,7 @@ import * as THREE from "three";
 import "./style.css";
 import { createToyCharacter, animateToyCharacter } from "./game/character.js";
 import { createAudioSystem } from "./game/audio.js";
+import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
   WAVE_INTERVAL,
@@ -56,6 +57,10 @@ const dashButton = document.querySelector("#dash-button");
 const roundProgress = document.querySelector("#round-progress");
 const roundProgressFill = document.querySelector("#round-progress-fill");
 const dashStatus = document.querySelector("#dash-status");
+const dailyTitle = document.querySelector("#daily-title");
+const dailyDescription = document.querySelector("#daily-description");
+const dailyProgress = document.querySelector("#daily-progress");
+const dailyReward = document.querySelector("#daily-reward");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bdcf2);
@@ -220,6 +225,22 @@ function loadProgress() {
   }
 }
 let progression = loadProgress();
+const dailyChallenge = getDailyChallenge();
+const DAILY_KEY = "chaos-club-daily-v1";
+function loadDailyState() {
+  try { return createDailyState(dailyChallenge, JSON.parse(localStorage.getItem(DAILY_KEY) || "null")); }
+  catch { return createDailyState(dailyChallenge); }
+}
+let dailyState = loadDailyState();
+function syncDailyUI() {
+  dailyTitle.textContent = dailyChallenge.title;
+  dailyDescription.textContent = dailyChallenge.description;
+  dailyProgress.textContent = dailyState.completed ? "COMPLETED" : `${dailyState.progress}/${dailyChallenge.target} ${dailyChallenge.unit.toUpperCase()}`;
+  dailyReward.textContent = dailyState.completed ? "REWARD CLAIMED" : `+${dailyChallenge.reward} XP`;
+}
+function saveDailyState() {
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify(dailyState)); } catch { /* Local storage may be unavailable. */ }
+}
 function saveProgress() {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
 }
@@ -645,6 +666,7 @@ function finishGame(won) {
     .filter((id) => !previousAchievements.has(id));
   saveProgress();
   syncProgressUI();
+syncDailyUI();
   state.bestTime = Math.max(state.bestTime, survived);
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
@@ -659,7 +681,7 @@ function finishGame(won) {
   const achievementLine = newAchievements.length
     ? ` Achievement unlocked: ${newAchievements.map((id) => achievementNames[id]).join(", ")}!`
     : "";
-  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned} Club XP. Best survival: ${state.bestTime}s.${achievementLine}`;
+  const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";\n  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
   statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
