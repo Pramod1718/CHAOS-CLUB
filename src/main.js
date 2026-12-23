@@ -733,6 +733,17 @@ function resetArena() {
   state.freezeUntil = 0;
   state.nextFreezeAt = 2800;
   state.freezesSurvived = 0;
+  state.memorySequence = [];
+  state.memoryIndex = 0;
+  state.memoryRevealIndex = 0;
+  state.memoryLitPad = -1;
+  state.memoryPhase = "idle";
+  state.memoryNextAt = 0;
+  state.memoryRound = 1;
+  state.memoryStarted = false;
+  memoryPads.forEach((pad) => { pad.disabled = true; pad.classList.remove("is-lit", "is-tapped"); });
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
   state.wave = 0;
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -790,6 +801,12 @@ function startGame() {
   pauseButton.hidden = false;
   state.finished = false;
   hideOverlay();
+  if (state.mode === "memory") {
+    memoryPanel.hidden = false;
+    gameShell.classList.add("memory-mode");
+    memoryRoundLabel.textContent = "PATTERN 01";
+    memoryStatus.textContent = "GET READY";
+  }
 }
 
 function finishGame(won) {
@@ -798,6 +815,8 @@ function finishGame(won) {
   state.running = false;
   state.countdownRemaining = 0;
   countdownOverlay.hidden = true;
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
   audio.play(won ? "win" : "lose");
   audio.stopMusic();
   state.paused = false;
@@ -941,7 +960,7 @@ window.addEventListener("keyup", (event) => {
 });
 
 function jump() {
-  if (!state.running || state.countdownRemaining > 0) return;
+  if (!state.running || state.countdownRemaining > 0 || state.mode === "memory") return;
   if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
   if (state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
@@ -1089,6 +1108,10 @@ function updateGame(dt) {
     }
   }
   state.elapsed += dt * 1000;
+  if (state.mode === "memory" && !state.memoryStarted) {
+    state.memoryStarted = true;
+    beginMemorySequence();
+  }
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
   timeValue.textContent = String(Math.ceil(remaining));
   if (state.mode === "fall") {
@@ -1126,7 +1149,8 @@ function updateGame(dt) {
       }
     }
   }
-  updatePlayer(dt);
+  if (state.mode === "memory") updateMemoryMode();
+  else updatePlayer(dt);
   if (state.mode === "dodge") updateHazards(dt);
   if (state.mode === "speed") {
     if (pickups.length < 5) spawnPickup();
@@ -1199,6 +1223,8 @@ fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
 speedModeButton.addEventListener("click", () => setMode("speed"));
 freezeModeButton.addEventListener("click", () => setMode("freeze"));
+memoryModeButton.addEventListener("click", () => setMode("memory"));
+memoryPads.forEach((pad) => pad.addEventListener("click", () => handleMemoryTap(Number(pad.dataset.pad))));
 characterButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     if (state.running) return;
