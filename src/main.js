@@ -49,6 +49,7 @@ const characterButtons = [
 const colorButtons = [...document.querySelectorAll(".color-option")];
 const fallModeButton = document.querySelector("#mode-fall");
 const dodgeModeButton = document.querySelector("#mode-dodge");
+const speedModeButton = document.querySelector("#mode-speed");
 const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
@@ -268,6 +269,11 @@ let selectedLook = 0;
 let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
+const pickups = [];
+const pickupGeometry = new THREE.OctahedronGeometry(0.38, 0);
+const pickupMaterial = new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xc47a16, emissiveIntensity: 0.7, metalness: 0.12, roughness: 0.28 });
+const pickupRingGeometry = new THREE.TorusGeometry(0.56, 0.045, 8, 24);
+const pickupRingMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0a8 });
 
 const particles = [];
 const particleGeometry = new THREE.SphereGeometry(0.075, 7, 6);
@@ -375,6 +381,7 @@ const state = {
   mode: "fall",
   nextHazardAt: 950,
   hazardsDodged: 0,
+  pickupsCollected: 0,
   countdownRemaining: 0
 };
 
@@ -470,14 +477,63 @@ function setMode(mode) {
   state.mode = mode;
   fallModeButton.classList.toggle("is-selected", mode === "fall");
   dodgeModeButton.classList.toggle("is-selected", mode === "dodge");
+  speedModeButton.classList.toggle("is-selected", mode === "speed");
   fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
   dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
-  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
-  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : "DODGE<br /><span>EVERYTHING!</span>";
+  speedModeButton.setAttribute("aria-pressed", String(mode === "speed"));
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : "SPEED MADNESS";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : "SPEED<br /><span>MADNESS!</span>";
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
-    : "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds.";
+    : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
+    : "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
+}
+
+function clearPickups() {
+  for (const pickup of pickups) scene.remove(pickup.group);
+  pickups.length = 0;
+}
+
+function spawnPickup() {
+  if (pickups.length >= 5 || state.pickupsCollected >= 12) return;
+  let x = 0, z = 0;
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const column = Math.floor(Math.random() * grid.columns);
+    const row = Math.floor(Math.random() * grid.rows);
+    x = grid.minX + column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + row * grid.stride + grid.tileSize / 2;
+    if (Math.hypot(x - character.position.x, z - character.position.z) > 2.4 && !pickups.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.2)) break;
+  }
+  const group = new THREE.Group();
+  const gem = new THREE.Mesh(pickupGeometry, pickupMaterial);
+  const ring = new THREE.Mesh(pickupRingGeometry, pickupRingMaterial);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.25;
+  group.add(gem, ring);
+  group.position.set(x, 0.85, z);
+  scene.add(group);
+  pickups.push({ group, phase: Math.random() * Math.PI * 2 });
+}
+
+function updatePickups(dt) {
+  for (let i = pickups.length - 1; i >= 0; i -= 1) {
+    const pickup = pickups[i];
+    pickup.phase += dt * 2.8;
+    pickup.group.rotation.y += dt * 1.7;
+    pickup.group.position.y = 0.82 + Math.sin(pickup.phase) * 0.14;
+    if (Math.hypot(character.position.x - pickup.group.position.x, character.position.z - pickup.group.position.z) < 0.88) {
+      spawnBurst(pickup.group.position.x, 0.9, pickup.group.position.z, particleColors.gold, 15, 2.2);
+      scene.remove(pickup.group);
+      pickups.splice(i, 1);
+      state.pickupsCollected += 1;
+      waveValue.textContent = String(state.pickupsCollected).padStart(2, "0");
+      audio.play("dodge");
+      statusValue.textContent = state.pickupsCollected >= 12 ? "ALL ORBS COLLECTED!" : "NICE PICKUP!";
+      if (state.pickupsCollected >= 12) { finishGame(true); return; }
+      if (pickups.length < 5) spawnPickup();
+    }
+  }
 }
 
 function spawnHazard() {
@@ -565,6 +621,7 @@ function updateTiles(now) {
 }
 
 function clearHazards() {
+  clearPickups();
   for (const hazard of hazards) {
     scene.remove(hazard.mesh);
     scene.remove(hazard.ring);
@@ -583,6 +640,7 @@ function resetArena() {
   state.nextWaveAt = WAVE_INTERVAL;
   state.nextHazardAt = 950;
   state.hazardsDodged = 0;
+  state.pickupsCollected = 0;
   state.wave = 0;
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -600,8 +658,8 @@ function resetArena() {
   character.visible = true;
   waveValue.textContent = "01";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : "WATCH FOR ROLLING HAZARDS";
-  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : "COLLECT 12 GOLDEN ORBS";
+  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : "SPEED MADNESS";
   resetJoystick();
 }
 
@@ -673,7 +731,8 @@ function finishGame(won) {
   state.bestTime = Math.max(state.bestTime, survived);
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
-    : `Hazards dodged: ${state.hazardsDodged}`;
+    : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
+    : `Golden orbs collected: ${state.pickupsCollected}/12`;
   const achievementNames = {
     "first-finish": "FIRST ROUND",
     "club-regular": "CLUB REGULAR",
@@ -938,7 +997,7 @@ function updateGame(dt) {
       startWave();
       state.nextWaveAt += WAVE_INTERVAL;
     }
-  } else {
+  } else if (state.mode === "dodge") {
     if (state.elapsed >= state.nextHazardAt) {
       spawnHazard();
       state.nextHazardAt += Math.max(620, 1180 - state.elapsed * 0.006);
@@ -946,6 +1005,10 @@ function updateGame(dt) {
   }
   updatePlayer(dt);
   if (state.mode === "dodge") updateHazards(dt);
+  if (state.mode === "speed") {
+    if (pickups.length < 5) spawnPickup();
+    updatePickups(dt);
+  }
   if (remaining <= 0 && !state.falling) finishGame(true);
   updateMatchFeedback();
 }
@@ -1011,6 +1074,7 @@ soundButton.addEventListener("click", () => {
 });
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
+speedModeButton.addEventListener("click", () => setMode("speed"));
 characterButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     if (state.running) return;
