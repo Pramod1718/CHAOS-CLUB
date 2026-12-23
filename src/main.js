@@ -1823,8 +1823,15 @@ window.addEventListener("pointercancel", () => { state.pointerDown = false; });
 
 let previousGamepadButtons = { jump: false, dash: false };
 
+window.addEventListener("gamepadconnected", () => {
+  previousGamepadButtons = { jump: false, dash: false };
+});
+window.addEventListener("gamepaddisconnected", () => {
+  previousGamepadButtons = { jump: false, dash: false };
+});
+
 function render() {
-  const gamepad = navigator.getGamepads?.()[0];
+  const gamepad = getConnectedGamepad(navigator.getGamepads?.());
   const currentGamepadButtons = getGamepadButtons(gamepad?.buttons);
   if (currentGamepadButtons.jump && !previousGamepadButtons.jump) jump();
   if (currentGamepadButtons.dash && !previousGamepadButtons.dash) dash();
