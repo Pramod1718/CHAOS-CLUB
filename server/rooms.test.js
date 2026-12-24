@@ -235,7 +235,10 @@ test("speed pickups are shared and collection is validated and counted once", as
   const guestCollected = last(guestSocket, "PICKUP_COLLECTED");
   assert.equal(hostCollected.collected, 1);
   assert.deepEqual(guestCollected, hostCollected);
+  // Replaying the same request from the collector cannot award it twice.
+  send(host, { type: "COLLECT_PICKUP", pickupId: hostPickup.pickupId });
   send(guest, { type: "COLLECT_PICKUP", pickupId: hostPickup.pickupId });
+  assert.equal(hostSocket.messages.filter((message) => message.type === "PICKUP_COLLECTED").length, 1);
   assert.equal(last(hostSocket, "PICKUP_COLLECTED").collected, 1);
 });
 
@@ -475,4 +478,28 @@ test("dodge collision detection catches a hazard crossed between movement update
     1.16
   ), true);
   assert.equal(isPointNearSegment2D(null, { x: 0, z: 0 }, { x: 0, z: 0 }, 1), false);
+});
+
+
+test("speed pickup collection rejects malformed IDs and throttles request bursts", async () => {
+  const manager = createRoomManager({ codeFactory: () => "ORB003", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "ORB003", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "speed" });
+  await new Promise((resolve) => setTimeout(resolve, 210));
+  const pickup = last(hostSocket, "PICKUP_SPAWN");
+  const x = -5.76 + pickup.column * 1.92;
+  const z = -5.76 + pickup.row * 1.92;
+  host.client.position = { x, y: 0, z, rotation: 0 };
+
+  send(host, { type: "COLLECT_PICKUP", pickupId: "not-a-number" });
+  assert.equal(hostSocket.messages.some((message) => message.type === "PICKUP_COLLECTED"), false);
+
+  send(host, { type: "COLLECT_PICKUP", pickupId: pickup.pickupId });
+  assert.equal(last(hostSocket, "PICKUP_COLLECTED").collected, 1);
+  send(host, { type: "COLLECT_PICKUP", pickupId: pickup.pickupId });
+  assert.equal(hostSocket.messages.filter((message) => message.type === "PICKUP_COLLECTED").length, 1);
 });
