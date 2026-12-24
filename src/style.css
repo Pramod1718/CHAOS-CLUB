@@ -578,3 +578,52 @@ button { font: inherit; }
 @media (max-width: 440px) { .party-dialog { padding: 20px 16px 15px; } .party-dialog h2 { font-size: 35px; } .party-action { padding: 8px 9px; } }
 
 .party-start[hidden] { display: none !important; }
+
+
+/* Mobile usability: scrollable setup, touch camera and safe-area controls */
+@media (pointer: coarse), (max-width: 760px) {
+  html, body, #app { width: 100%; min-width: 320px; }
+  body { overscroll-behavior: none; }
+  #app {
+    height: 100svh;
+    min-height: 0;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .game-shell { min-height: 0; }
+  .screen-overlay {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  .dialog {
+    width: min(430px, 100%);
+    margin: 0 auto;
+  }
+  .mode-option, .character-option, .color-option,
+  .play-button, .party-launch, .pause-action, .party-action,
+  .memory-pad, .sound-button, .pause-button {
+    min-height: 42px;
+  }
+  .color-option { min-width: 28px; min-height: 28px; }
+  .mobile-controls {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+  }
+  .joystick { width: clamp(82px, 23vw, 108px); height: clamp(82px, 23vw, 108px); }
+  .action-button { width: clamp(58px, 17vw, 68px); height: clamp(58px, 17vw, 68px); }
+  .party-overlay { -webkit-overflow-scrolling: touch; }
+  .party-dialog { max-height: none; }
+  .memory-panel { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .mobile-controls { bottom: max(7px, env(safe-area-inset-bottom)); }
+  .joystick { width: 76px; height: 76px; }
+  .joystick-knob { width: 34px; height: 34px; }
+  .action-button { width: 54px; height: 54px; }
+  .dash-button { margin-bottom: 12px; }
+  .hud-card strong { font-size: 20px; }
+}
