@@ -305,13 +305,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           if (!room.matchActive || room.matchMode !== "speed" || !room.players.has(client.id)) return;
           const pickupId = Number(message.pickupId);
           if (!Number.isSafeInteger(pickupId) || pickupId < 1) return;
-          const now = Date.now();
-          if (now - client.lastPickupRequestAt < 80) return;
-          client.lastPickupRequestAt = now;
           const pickup = room.pickupsActive.get(pickupId);
           if (!pickup) return;
           const distance = Math.hypot(client.position.x - pickup.x, client.position.z - pickup.z);
           if (!Number.isFinite(distance) || distance > 1.35) return;
+          const now = Date.now();
+          if (now - client.lastPickupRequestAt < 80) return;
+          client.lastPickupRequestAt = now;
           room.pickupsActive.delete(pickupId);
           room.pickupsCollected += 1;
           const result = { pickupId, collectorId: client.id, collected: room.pickupsCollected, x: pickup.x, z: pickup.z };
