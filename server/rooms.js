@@ -377,7 +377,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
               const hazardZ = hazard.axis === "z" ? moving : hazard.laneIndex * 1.92;
               if (isPointNearSegment2D(previous, client.position, { x: hazardX, z: hazardZ }, 1.16)) {
                 eliminateDodgePlayer(room, client);
-                break;
+                return;
               }
             }
           }
