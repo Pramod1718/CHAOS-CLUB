@@ -13,6 +13,19 @@ function fakeSocket() {
 function last(socket, type) { return socket.messages.filter((m) => m.type === type).at(-1); }
 function send(session, data) { session.receive(JSON.stringify(data)); }
 
+
+test("disconnected sessions cannot create rooms or act after cleanup", () => {
+  const manager = createRoomManager({ codeFactory: () => "STALE1" });
+  const socket = fakeSocket();
+  const session = manager.connect(socket);
+  session.disconnect();
+  session.disconnect();
+  send(session, { type: "CREATE", name: "Late Host" });
+  assert.equal(manager.roomCount, 0);
+  assert.equal(manager.playerCount, 0);
+  assert.equal(socket.messages.filter((message) => message.type === "ROOM_STATE").length, 0);
+});
+
 test("creates a room and assigns the host on the server", () => {
   const manager = createRoomManager({ codeFactory: () => "ABC234" });
   const socket = fakeSocket(); const session = manager.connect(socket);
