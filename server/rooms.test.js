@@ -401,3 +401,32 @@ test("prevents the host from restarting an active match and resetting its clock"
   assert.equal(last(hostSocket, "MATCH_START"), firstStart);
   assert.equal(last(guestSocket, "MATCH_START").mode, "fall");
 });
+
+
+test("disconnecting during a survival match removes the player and awards the last survivor", () => {
+  const manager = createRoomManager({ codeFactory: () => "LEAVE1", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "LEAVE1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+
+  guest.disconnect();
+
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [host.client.id]);
+  assert.equal(last(hostSocket, "ROOM_STATE").players.length, 1);
+  assert.equal(manager.playerCount, 1);
+});
+
+test("removes an empty room and clears its active match timers", () => {
+  const manager = createRoomManager({ codeFactory: () => "EMPTY1", countdownMs: 0, matchDurationMs: 5000 });
+  const socket = fakeSocket(); const player = manager.connect(socket);
+  send(player, { type: "CREATE", name: "Host" });
+  send(player, { type: "START_MATCH", mode: "fall" });
+
+  player.disconnect();
+
+  assert.equal(manager.roomCount, 0);
+  assert.equal(manager.playerCount, 0);
+});
