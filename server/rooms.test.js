@@ -208,6 +208,7 @@ test("Dodge Everything collision is checked against the server hazard path and s
   host.client.lastMoveAt = Date.now() - 55;
   send(host, { type: "MOVE", x, y: 0, z, rotation: 0 });
   assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
+  assert.equal(last(guestSocket, "PLAYER_MOVE"), undefined, "eliminated players must not send another movement update");
   assert.equal(last(guestSocket, "PLAYER_ELIMINATED").reason, "hazard");
   assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
   assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
