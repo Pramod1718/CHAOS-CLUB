@@ -366,3 +366,38 @@ test("Freeze timeout declares all remaining players as winners", async () => {
   assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, expected);
   assert.deepEqual(last(guestSocket, "MATCH_RESULTS").winnerIds, expected);
 });
+
+
+test("prevents players joining or changing ready state during an active match", () => {
+  const manager = createRoomManager({ codeFactory: () => "LOCK22", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket(); const lateSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket); const late = manager.connect(lateSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "LOCK22", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+
+  send(late, { type: "JOIN", code: "LOCK22", name: "Late" });
+  assert.match(last(lateSocket, "ERROR").message, /already in progress/i);
+  assert.equal(last(hostSocket, "ROOM_STATE").players.length, 2);
+
+  send(guest, { type: "READY", ready: false });
+  assert.match(last(guestSocket, "ERROR").message, /during a match/i);
+  assert.equal(last(hostSocket, "ROOM_STATE").players[1].ready, true);
+});
+
+test("prevents the host from restarting an active match and resetting its clock", () => {
+  const manager = createRoomManager({ codeFactory: () => "LOCK23", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "LOCK23", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+  const firstStart = last(hostSocket, "MATCH_START");
+
+  send(host, { type: "START_MATCH", mode: "freeze" });
+  assert.match(last(hostSocket, "ERROR").message, /already in progress/i);
+  assert.equal(last(hostSocket, "MATCH_START"), firstStart);
+  assert.equal(last(guestSocket, "MATCH_START").mode, "fall");
+});
