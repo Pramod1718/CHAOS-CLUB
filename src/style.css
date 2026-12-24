@@ -705,3 +705,7 @@ button { font: inherit; }
   .action-button { width: 50px; height: 50px; }
   .dash-button { margin-bottom: 9px; }
 }
+
+@media (pointer: coarse), (max-width: 760px) {
+  .pause-overlay[hidden] { display: none !important; }
+}
