@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { createRoomManager } from "./rooms.js";
+import { createRoomManager, isPointNearSegment2D } from "./rooms.js";
 
 function fakeSocket() {
   const socket = new EventEmitter();
@@ -452,4 +452,27 @@ test("fall reports cannot eliminate a player using client-supplied coordinates",
   send(host, { type: "PLAYER_FALLEN", x: 0, y: 0, z: 0 });
   assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
   assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+});
+
+
+test("dodge collision detection catches a hazard crossed between movement updates", () => {
+  assert.equal(isPointNearSegment2D(
+    { x: -1.5, z: 0 },
+    { x: 1.5, z: 0 },
+    { x: 0, z: 0 },
+    1.16
+  ), true);
+  assert.equal(isPointNearSegment2D(
+    { x: -1.5, z: 2 },
+    { x: 1.5, z: 2 },
+    { x: 0, z: 0 },
+    1.16
+  ), false);
+  assert.equal(isPointNearSegment2D(
+    { x: 1, z: 0 },
+    { x: 1, z: 0 },
+    { x: 0, z: 0 },
+    1.16
+  ), true);
+  assert.equal(isPointNearSegment2D(null, { x: 0, z: 0 }, { x: 0, z: 0 }, 1), false);
 });
