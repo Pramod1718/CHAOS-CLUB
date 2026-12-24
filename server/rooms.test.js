@@ -262,7 +262,9 @@ test("Don't Fall validates fall reports and awards the last surviving player", (
   send(guest, { type: "JOIN", code: "FALL01", name: "Guest" });
   send(guest, { type: "READY", ready: true });
   send(host, { type: "START_MATCH", mode: "fall" });
-  send(host, { type: "PLAYER_FALLEN", x: 0.5, y: -2.4, z: 0.5 });
+  // The movement validator, not the fall notification, establishes this position.
+  host.client.position = { x: 0.5, y: -2.4, z: 0.5, rotation: 0 };
+  send(host, { type: "PLAYER_FALLEN", x: 0, y: 0, z: 0 });
   assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
   assert.equal(last(guestSocket, "PLAYER_ELIMINATED").aliveCount, 1);
   const result = last(hostSocket, "MATCH_RESULTS");
