@@ -1756,21 +1756,22 @@ function bindJoystick() {
     event.preventDefault();
     if (pointerId !== null) return;
     pointerId = event.pointerId;
-    joystick.setPointerCapture(event.pointerId);
+    try {
+      joystick.setPointerCapture(event.pointerId);
+    } catch {
+      // Window-level listeners below keep the stick usable if capture is unavailable.
+    }
     update(event);
   });
-  joystick.addEventListener("pointermove", (event) => {
+  window.addEventListener("pointermove", (event) => {
     if (event.pointerId === pointerId) update(event);
   });
-  joystick.addEventListener("pointerup", (event) => {
+  const endJoystickPointer = (event) => {
     if (event.pointerId === pointerId) reset();
-  });
-  joystick.addEventListener("pointercancel", (event) => {
-    if (event.pointerId === pointerId) reset();
-  });
-  joystick.addEventListener("lostpointercapture", (event) => {
-    if (event.pointerId === pointerId) reset();
-  });
+  };
+  window.addEventListener("pointerup", endJoystickPointer);
+  window.addEventListener("pointercancel", endJoystickPointer);
+  joystick.addEventListener("lostpointercapture", endJoystickPointer);
   return reset;
 }
 const resetJoystick = bindJoystick();
