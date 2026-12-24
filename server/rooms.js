@@ -36,8 +36,20 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
       return;
     }
     room.players.delete(client.id);
-    if (!room.players.size) rooms.delete(room.code);
-    else broadcast(room);
+    if (!room.players.size) {
+      room.matchActive = false;
+      clearRoomTimers(room);
+      rooms.delete(room.code);
+      return;
+    }
+    if (room.matchActive && room.alivePlayers?.delete(client.id)) {
+      if (room.alivePlayers.size <= 1) {
+        if (room.matchMode === "fall") finishFallMatch(room);
+        else if (room.matchMode === "dodge") finishDodgeMatch(room);
+        else if (room.matchMode === "freeze") finishFreezeMatch(room);
+      }
+    }
+    broadcast(room);
   }
   function clearRoomTimers(room) {
     if (room.matchTimer) clearTimeout(room.matchTimer);
