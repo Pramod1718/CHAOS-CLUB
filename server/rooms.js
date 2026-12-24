@@ -306,16 +306,10 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
         }
         if (message.type === "PLAYER_FALLEN") {
           if (!room.matchActive || room.matchMode !== "fall" || !room.alivePlayers?.has(client.id)) return;
-          const x = Number(message.x), y = Number(message.y), z = Number(message.z);
+          // Only eliminate from the last server-accepted position. Never trust
+          // coordinates supplied by the client in the fall notification.
+          const { x, y, z } = client.position;
           if (![x, y, z].every(Number.isFinite) || y >= -2.3 || Math.abs(x) > 6.2 || Math.abs(z) > 6.2) return;
-          const now = Date.now();
-          const previous = client.position;
-          const elapsedSeconds = client.lastMoveAt ? Math.max(0.045, Math.min(0.25, (now - client.lastMoveAt) / 1000)) : 0.25;
-          const horizontalDistance = Math.hypot(x - previous.x, z - previous.z);
-          const verticalDistance = Math.abs(y - previous.y);
-          if (horizontalDistance > 13.5 * elapsedSeconds + 0.65 || verticalDistance > 14 * elapsedSeconds + 0.7) return;
-          client.lastMoveAt = now;
-          client.position = { ...previous, x, y, z };
           room.alivePlayers.delete(client.id);
           const elimination = { playerId: client.id, reason: "fell", aliveCount: room.alivePlayers.size };
           for (const id of room.players.keys()) send(clients.get(id), "PLAYER_ELIMINATED", elimination);
