@@ -149,9 +149,11 @@ let prefersReducedMotion = reducedMotionQuery.matches;
 reducedMotionQuery.addEventListener("change", (event) => {
   prefersReducedMotion = event.matches;
 });
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-renderer.shadowMap.enabled = true;
+const coarsePointerQuery = window.matchMedia("(pointer: coarse)");
+const getRenderPixelRatio = () => Math.min(window.devicePixelRatio || 1, coarsePointerQuery.matches ? 1.25 : 1.7);
+const renderer = new THREE.WebGLRenderer({ antialias: !coarsePointerQuery.matches, powerPreference: "high-performance" });
+renderer.setPixelRatio(getRenderPixelRatio());
+renderer.shadowMap.enabled = !coarsePointerQuery.matches;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -162,7 +164,7 @@ scene.add(new THREE.HemisphereLight(0xe8fbff, 0x7184a0, 2.1));
 const sun = new THREE.DirectionalLight(0xfff5dc, 3.1);
 sun.position.set(-7, 13, 8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(coarsePointerQuery.matches ? 512 : 1024, coarsePointerQuery.matches ? 512 : 1024);
 sun.shadow.camera.left = -15;
 sun.shadow.camera.right = 15;
 sun.shadow.camera.top = 15;
@@ -1717,6 +1719,8 @@ function updateGame(dt) {
 function resize() {
   const width = Math.max(1, container.clientWidth);
   const height = Math.max(1, container.clientHeight);
+  const pixelRatio = getRenderPixelRatio();
+  if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.fov = width < 600 ? 54 : 48;
@@ -1824,6 +1828,7 @@ colorButtons.forEach((button) => {
 });
 
 renderer.domElement.addEventListener("pointerdown", (event) => {
+  if (event.isPrimary === false || state.pointerDown) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
   if (event.pointerType !== "mouse" && event.pointerType !== "touch" && event.pointerType !== "pen") return;
   state.pointerDown = true;
@@ -1834,7 +1839,7 @@ renderer.domElement.addEventListener("pointerdown", (event) => {
   state.lastPointerX = event.clientX;
   state.lastPointerY = event.clientY;
   if (event.pointerType !== "mouse") event.preventDefault();
-  renderer.domElement.setPointerCapture?.(event.pointerId);
+  try { renderer.domElement.setPointerCapture(event.pointerId); } catch { /* The pointer may already have been cancelled. */ }
 });
 window.addEventListener("pointermove", (event) => {
   if (!state.pointerDown || event.pointerId !== state.pointerId) return;
@@ -1853,6 +1858,7 @@ const endCameraPointer = (event) => {
   if (event && event.pointerId !== state.pointerId) return;
   state.pointerDown = false;
   state.pointerId = null;
+  state.pointerType = null;
 };
 window.addEventListener("pointerup", endCameraPointer);
 window.addEventListener("pointercancel", endCameraPointer);
