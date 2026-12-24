@@ -430,3 +430,24 @@ test("removes an empty room and clears its active match timers", () => {
   assert.equal(manager.roomCount, 0);
   assert.equal(manager.playerCount, 0);
 });
+
+
+test("fall reports cannot eliminate a player using client-supplied coordinates", () => {
+  const manager = createRoomManager({ codeFactory: () => "TRUST1", countdownMs: 0, matchDurationMs: 5000 });
+  const hostSocket = fakeSocket(); const guestSocket = fakeSocket();
+  const host = manager.connect(hostSocket); const guest = manager.connect(guestSocket);
+  send(host, { type: "CREATE", name: "Host" });
+  send(guest, { type: "JOIN", code: "TRUST1", name: "Guest" });
+  send(guest, { type: "READY", ready: true });
+  send(host, { type: "START_MATCH", mode: "fall" });
+
+  send(host, { type: "PLAYER_FALLEN", x: 0, y: -4, z: 0 });
+  assert.equal(hostSocket.messages.some((message) => message.type === "PLAYER_ELIMINATED"), false);
+  assert.equal(guestSocket.messages.some((message) => message.type === "PLAYER_ELIMINATED"), false);
+
+  // Simulate a position already accepted by the server's movement validator.
+  host.client.position = { x: 0, y: -2.4, z: 0, rotation: 0 };
+  send(host, { type: "PLAYER_FALLEN", x: 0, y: 0, z: 0 });
+  assert.equal(last(hostSocket, "PLAYER_ELIMINATED").playerId, host.client.id);
+  assert.deepEqual(last(hostSocket, "MATCH_RESULTS").winnerIds, [guest.client.id]);
+});
