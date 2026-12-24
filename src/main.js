@@ -1868,6 +1868,17 @@ window.addEventListener("pointerup", endCameraPointer);
 window.addEventListener("pointercancel", endCameraPointer);
 renderer.domElement.addEventListener("lostpointercapture", endCameraPointer);
 
+function resetTouchInput() {
+  resetJoystick();
+  endCameraPointer();
+  state.move = { x: 0, y: 0 };
+  clearMovementKeys(keyState);
+}
+
+// Mobile browsers can cancel active pointers while rotating or suspending a page.
+window.addEventListener("orientationchange", resetTouchInput);
+window.addEventListener("pagehide", resetTouchInput);
+
 let previousGamepadButtons = { jump: false, dash: false };
 let previousMemoryPad = null;
 let activeGamepad = null;
