@@ -1103,6 +1103,7 @@ function setPartyStatus(message) { partyStatus.textContent = message; }
 function clearPartyRoom(message = "You left the room.") {
   if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
   partyJoinTimer = 0; partyRoomCode = ""; partyIsHost = false; partyIsReady = false; partyPlayers = []; partyNameInput.disabled = false;
+  syncRemotePlayers([]);
   renderPartyLobby(); setPartyStatus(message);
 }
 function connectPartyServer() {
