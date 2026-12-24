@@ -1,6 +1,19 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createRoomCode, normalizePlayerName } from "../src/game/lobby.js";
 
+export function isPointNearSegment2D(start, end, point, radius) {
+  if (![start?.x, start?.z, end?.x, end?.z, point?.x, point?.z, radius].every(Number.isFinite) || radius < 0) return false;
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const lengthSquared = dx * dx + dz * dz;
+  const projection = lengthSquared > 0
+    ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.z - start.z) * dz) / lengthSquared))
+    : 0;
+  const closestX = start.x + projection * dx;
+  const closestZ = start.z + projection * dz;
+  return Math.hypot(point.x - closestX, point.z - closestZ) < radius;
+}
+
 export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode, countdownMs = 5000, matchDurationMs = 45000, freezeMoveDurationMs = null, freezeDurationMs = null } = {}) {
   const rooms = new Map();
   const clients = new Map();
@@ -353,7 +366,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
               }
               const hazardX = hazard.axis === "x" ? moving : hazard.laneIndex * 1.92;
               const hazardZ = hazard.axis === "z" ? moving : hazard.laneIndex * 1.92;
-              if (Math.hypot(client.position.x - hazardX, client.position.z - hazardZ) < 1.16) {
+              if (isPointNearSegment2D(previous, client.position, { x: hazardX, z: hazardZ }, 1.16)) {
                 eliminateDodgePlayer(room, client);
                 break;
               }
