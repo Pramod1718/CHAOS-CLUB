@@ -209,6 +209,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           const code = String(message.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
           const room = rooms.get(code);
           if (!room) return send(client, "ERROR", { message: "Room not found. Check the code and try again." });
+          if (room.matchActive) return send(client, "ERROR", { message: "That match is already in progress. Join after the round ends." });
           if (room.players.size >= maxPlayers) return send(client, "ERROR", { message: "That room is full. A room can hold up to eight players." });
           room.players.set(client.id, { id: client.id, name: normalizePlayerName(message.name), ready: false, host: false });
           client.roomCode = code;
@@ -217,11 +218,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
         const room = rooms.get(client.roomCode);
         if (!room || !room.players.has(client.id)) return send(client, "ERROR", { message: "Join a room first." });
         if (message.type === "READY") {
+          if (room.matchActive) return send(client, "ERROR", { message: "Ready status cannot change during a match." });
           room.players.get(client.id).ready = Boolean(message.ready);
           return broadcast(room);
         }
         if (message.type === "START_MATCH") {
           if (room.hostId !== client.id) return send(client, "ERROR", { message: "Only the host can start the match." });
+          if (room.matchActive) return send(client, "ERROR", { message: "A match is already in progress." });
           if ([...room.players.values()].some((player) => !player.ready)) return send(client, "ERROR", { message: "Everyone must be ready before starting." });
           const allowedModes = new Set(["fall", "dodge", "speed", "freeze", "memory", "loot"]);
           const mode = allowedModes.has(message.mode) ? message.mode : "fall";
