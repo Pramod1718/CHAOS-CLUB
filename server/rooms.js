@@ -207,7 +207,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     if (room.alivePlayers.size <= 1) finishDodgeMatch(room);
   }
   function connect(socket) {
-    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
+    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, lastPickupRequestAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
     clients.set(client.id, client);
     send(client, "WELCOME", { playerId: client.id });
     return {
@@ -262,6 +262,10 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           room.pickupsSpawned = 0;
           room.pickupsCollected = 0;
           room.pickupsActive = new Map();
+          for (const memberId of room.players.keys()) {
+            const member = clients.get(memberId);
+            if (member) member.lastPickupRequestAt = 0;
+          }
           room.alivePlayers = new Set(room.players.keys());
           room.activeHazards = new Map();
           room.freezeActive = false;
@@ -298,12 +302,16 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
           return;
         }
         if (message.type === "COLLECT_PICKUP") {
-          if (!room.matchActive || room.matchMode !== "speed") return;
+          if (!room.matchActive || room.matchMode !== "speed" || !room.players.has(client.id)) return;
+          const now = Date.now();
+          if (now - client.lastPickupRequestAt < 80) return;
+          client.lastPickupRequestAt = now;
           const pickupId = Number(message.pickupId);
+          if (!Number.isSafeInteger(pickupId) || pickupId < 1) return;
           const pickup = room.pickupsActive.get(pickupId);
           if (!pickup) return;
           const distance = Math.hypot(client.position.x - pickup.x, client.position.z - pickup.z);
-          if (distance > 1.35) return;
+          if (!Number.isFinite(distance) || distance > 1.35) return;
           room.pickupsActive.delete(pickupId);
           room.pickupsCollected += 1;
           const result = { pickupId, collectorId: client.id, collected: room.pickupsCollected, x: pickup.x, z: pickup.z };
