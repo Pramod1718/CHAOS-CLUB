@@ -627,3 +627,81 @@ button { font: inherit; }
   .dash-button { margin-bottom: 12px; }
   .hud-card strong { font-size: 20px; }
 }
+
+
+/* Final mobile pass: keep every overlay reachable on short and rotated screens. */
+@media (pointer: coarse), (max-width: 760px) {
+  .mobile-controls,
+  .joystick,
+  .action-button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-controls { z-index: 5; }
+  .joystick, .action-button { touch-action: none; }
+  .screen-overlay,
+  .party-overlay,
+  .pause-overlay {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pause-overlay {
+    display: block;
+    overflow-y: auto;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
+  }
+  .pause-dialog {
+    width: min(360px, 100%);
+    margin: clamp(12px, 6vh, 32px) auto;
+  }
+  .party-overlay { display: block; }
+  .party-dialog { margin: 0 auto; }
+  .game-shell { flex: 1 1 0; }
+}
+
+@media (max-width: 420px) and (orientation: portrait) {
+  .topbar-right { gap: 4px; font-size: 7px; letter-spacing: .6px; }
+  .game-number { margin-left: 2px; padding: 5px 6px; }
+  .hud { inset: 8px 7px auto; gap: 5px; }
+  .hud-card { min-width: 58px; padding: 5px 6px; }
+  .hud-card strong { font-size: 19px; }
+  .hud-label, .hud-unit { font-size: 6px; letter-spacing: .8px; }
+  .hud-tip { max-width: 36%; padding: 6px 7px; font-size: 7px; }
+  .mobile-controls { left: 9px; right: 9px; bottom: max(9px, env(safe-area-inset-bottom)); }
+  .joystick { width: 82px; height: 82px; }
+  .joystick-knob { width: 36px; height: 36px; }
+  .action-controls { gap: 7px; }
+  .action-button { width: 58px; height: 58px; font-size: 9px; }
+  .dash-button { margin-bottom: 17px; }
+  .memory-panel { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  #app { min-height: 0; }
+  .screen-overlay {
+    display: block;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+  .dialog {
+    width: min(440px, 100%);
+    margin: 0 auto;
+    padding: 12px 16px;
+  }
+  .dialog h1 { margin: 4px 0; font-size: 38px; }
+  .dialog p { margin: 7px auto 9px; font-size: 10px; }
+  .mode-picker { gap: 6px; margin: 8px 0; }
+  .mode-option { padding: 7px; }
+  .character-picker { margin-top: 7px; }
+  .play-button { padding: 9px 16px; }
+  .party-overlay { padding: 8px 10px; }
+  .party-dialog { max-height: none; margin: 0 auto; padding: 14px 16px; }
+  .pause-overlay { padding: 8px 10px; }
+  .pause-dialog { margin: 0 auto; padding: 14px 18px; }
+  .mobile-controls { bottom: max(6px, env(safe-area-inset-bottom)); }
+  .joystick { width: 72px; height: 72px; }
+  .joystick-knob { width: 32px; height: 32px; }
+  .action-button { width: 50px; height: 50px; }
+  .dash-button { margin-bottom: 9px; }
+}
