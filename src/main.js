@@ -1824,21 +1824,38 @@ colorButtons.forEach((button) => {
 });
 
 renderer.domElement.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "mouse" && event.button === 0) {
-    state.pointerDown = true;
-    state.lastPointerX = event.clientX;
-    state.lastPointerY = event.clientY;
-  }
-});
-window.addEventListener("pointermove", (event) => {
-  if (!state.pointerDown) return;
-  const dx = event.clientX - state.lastPointerX;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  if (event.pointerType !== "mouse" && event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  state.pointerDown = true;
+  state.pointerId = event.pointerId;
+  state.pointerType = event.pointerType;
+  state.pointerStartX = event.clientX;
+  state.pointerStartY = event.clientY;
   state.lastPointerX = event.clientX;
   state.lastPointerY = event.clientY;
-  state.cameraYaw -= dx * 0.004;
+  if (event.pointerType !== "mouse") event.preventDefault();
+  renderer.domElement.setPointerCapture?.(event.pointerId);
 });
-window.addEventListener("pointerup", () => { state.pointerDown = false; });
-window.addEventListener("pointercancel", () => { state.pointerDown = false; });
+window.addEventListener("pointermove", (event) => {
+  if (!state.pointerDown || event.pointerId !== state.pointerId) return;
+  const dx = event.clientX - state.lastPointerX;
+  const dy = event.clientY - state.lastPointerY;
+  state.lastPointerX = event.clientX;
+  state.lastPointerY = event.clientY;
+  if (state.pointerType === "mouse") {
+    state.cameraYaw -= dx * 0.004;
+  } else if (Math.hypot(event.clientX - state.pointerStartX, event.clientY - state.pointerStartY) > 5) {
+    state.cameraYaw -= dx * 0.006;
+    state.cameraPitch = THREE.MathUtils.clamp(state.cameraPitch + dy * 0.004, -0.2, 0.28);
+  }
+});
+const endCameraPointer = (event) => {
+  if (event && event.pointerId !== state.pointerId) return;
+  state.pointerDown = false;
+  state.pointerId = null;
+};
+window.addEventListener("pointerup", endCameraPointer);
+window.addEventListener("pointercancel", endCameraPointer);
 
 let previousGamepadButtons = { jump: false, dash: false };
 let previousMemoryPad = null;
