@@ -1394,6 +1394,9 @@ function pauseGame() {
   state.velocityX = 0;
   state.velocityZ = 0;
   state.move = { x: 0, y: 0 };
+  state.pointerDown = false;
+  state.pointerId = null;
+  state.pointerType = null;
   resetJoystick();
   clearMovementKeys(keyState);
   pauseOverlay.hidden = false;
@@ -1862,6 +1865,7 @@ const endCameraPointer = (event) => {
 };
 window.addEventListener("pointerup", endCameraPointer);
 window.addEventListener("pointercancel", endCameraPointer);
+renderer.domElement.addEventListener("lostpointercapture", endCameraPointer);
 
 let previousGamepadButtons = { jump: false, dash: false };
 let previousMemoryPad = null;
