@@ -26,7 +26,7 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     };
   }
   function send(client, type, data = {}) {
-    if (client?.socket?.readyState === 1) client.socket.send(JSON.stringify({ type, ...data }));
+    if (client?.connected && client.socket?.readyState === 1) client.socket.send(JSON.stringify({ type, ...data }));
   }
   function broadcast(room) {
     const state = snapshot(room);
@@ -207,12 +207,13 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
     if (room.alivePlayers.size <= 1) finishDodgeMatch(room);
   }
   function connect(socket) {
-    const client = { id: randomUUID(), socket, roomCode: "", lastMoveAt: 0, lastPickupRequestAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
+    const client = { id: randomUUID(), socket, connected: true, roomCode: "", lastMoveAt: 0, lastPickupRequestAt: 0, position: { x: 0, y: 0, z: 0, rotation: 0 } };
     clients.set(client.id, client);
     send(client, "WELCOME", { playerId: client.id });
     return {
       client,
       receive(raw) {
+        if (!client.connected) return;
         let message;
         try { message = JSON.parse(String(raw)); } catch { return send(client, "ERROR", { message: "Invalid message." }); }
         if (!message || typeof message !== "object" || Array.isArray(message)) return;
@@ -394,6 +395,8 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
         if (message.type === "LEAVE") leave(client);
       },
       disconnect() {
+        if (!client.connected) return;
+        client.connected = false;
         leave(client);
         clients.delete(client.id);
       }
