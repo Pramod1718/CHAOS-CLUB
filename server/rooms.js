@@ -303,11 +303,11 @@ export function createRoomManager({ maxPlayers = 8, codeFactory = createRoomCode
         }
         if (message.type === "COLLECT_PICKUP") {
           if (!room.matchActive || room.matchMode !== "speed" || !room.players.has(client.id)) return;
+          const pickupId = Number(message.pickupId);
+          if (!Number.isSafeInteger(pickupId) || pickupId < 1) return;
           const now = Date.now();
           if (now - client.lastPickupRequestAt < 80) return;
           client.lastPickupRequestAt = now;
-          const pickupId = Number(message.pickupId);
-          if (!Number.isSafeInteger(pickupId) || pickupId < 1) return;
           const pickup = room.pickupsActive.get(pickupId);
           if (!pickup) return;
           const distance = Math.hypot(client.position.x - pickup.x, client.position.z - pickup.z);
