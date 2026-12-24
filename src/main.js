@@ -1030,6 +1030,14 @@ function syncRemotePlayers(players) {
     remote.name = player.name;
   });
 }
+function resetRemotePlayerPositions() {
+  for (const remote of remotePlayers.values()) {
+    remote.target.set(0, 0, 0);
+    remote.mesh.position.set(0, 0, 0);
+    remote.targetYaw = 0;
+    remote.mesh.rotation.y = 0;
+  }
+}
 function applyRemotePosition(message) {
   const remote = remotePlayers.get(message.playerId);
   if (!remote || !Number.isFinite(message.x) || !Number.isFinite(message.z)) return;
@@ -1184,6 +1192,7 @@ function connectPartyServer() {
         }
       }
       else if (message.type === "MATCH_START") {
+        resetRemotePlayerPositions();
         setMode(message.mode);
         closePartyLobby();
         startGame({ startAt: message.startAt, seed: message.seed });
