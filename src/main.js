@@ -1241,8 +1241,8 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key !== "Tab") return;
-  const focusable = [...partyOverlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-    .filter((element) => !element.hidden && element.getClientRects().length > 0);
+  const focusable = [...partyOverlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
   if (!focusable.length) {
     event.preventDefault();
     return;
@@ -1256,6 +1256,12 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     first.focus();
   }
+});
+partyOverlay.addEventListener("focusin", (event) => {
+  if (partyOverlay.hidden || partyOverlay.contains(event.target)) return;
+  const firstFocusable = [...partyOverlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .find((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
+  (firstFocusable || partyNameInput).focus({ preventScroll: true });
 });
 async function createPartyRoom() {
   if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
