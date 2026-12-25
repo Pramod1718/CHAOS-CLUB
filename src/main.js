@@ -1817,8 +1817,9 @@ function bindJoystick() {
 }
 const resetJoystick = bindJoystick();
 
-jumpButton.addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
-dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); dash(); });
+// Use click so touch, mouse, Enter, and Space activate the same action buttons.
+jumpButton.addEventListener("click", jump);
+dashButton.addEventListener("click", dash);
 playButton.addEventListener("click", startGame);
 pauseButton.addEventListener("click", togglePause);
 resumeButton.addEventListener("click", resumeGame);
