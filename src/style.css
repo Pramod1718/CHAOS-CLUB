@@ -741,3 +741,16 @@ button { font: inherit; }
     transform: none;
   }
 }
+
+.party-launch:focus-visible,
+.party-action:focus-visible,
+.party-copy:focus-visible,
+.party-close:focus-visible,
+.party-input:focus-visible {
+  outline: 3px solid #385f83;
+  outline-offset: 3px;
+}
+.party-input:focus-visible {
+  border-color: #385f83;
+  box-shadow: 0 0 0 3px #385f8326;
+}
