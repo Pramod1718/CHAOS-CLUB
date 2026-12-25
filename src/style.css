@@ -13,10 +13,11 @@
 
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }
-body { min-height: 100svh; overflow: hidden; background: linear-gradient(145deg, #e9fbff 0%, #d9f2f0 55%, #fff1d7 100%); }
+body { min-height: 100vh; min-height: 100svh; overflow: hidden; background: linear-gradient(145deg, #e9fbff 0%, #d9f2f0 55%, #fff1d7 100%); }
 button { font: inherit; }
 
 #app {
+  height: 100vh;
   height: 100svh;
   min-height: 520px;
   display: flex;
@@ -598,6 +599,7 @@ button { font: inherit; }
   html, body, #app { width: 100%; min-width: 320px; }
   body { overscroll-behavior: none; }
   #app {
+    height: 100vh;
     height: 100svh;
     min-height: 0;
     padding-top: max(6px, env(safe-area-inset-top));
