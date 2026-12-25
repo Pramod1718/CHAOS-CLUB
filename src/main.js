@@ -1218,13 +1218,27 @@ function connectPartyServer() {
     });
   });
 }
+let partyLobbyOpener = null;
 async function openPartyLobby() {
   if (state.running) return;
+  partyLobbyOpener = document.activeElement instanceof HTMLElement ? document.activeElement : openPartyButton;
   overlay.classList.add("is-hidden"); partyOverlay.hidden = false; renderPartyLobby();
+  partyNameInput.focus({ preventScroll: true });
   if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server, then refresh this page."); return; }
   if (partyRoomCode) setPartyStatus("Connected to your party room.");
 }
-function closePartyLobby() { partyOverlay.hidden = true; overlay.classList.remove("is-hidden"); }
+function closePartyLobby() {
+  partyOverlay.hidden = true;
+  overlay.classList.remove("is-hidden");
+  if (partyLobbyOpener?.isConnected) partyLobbyOpener.focus({ preventScroll: true });
+  partyLobbyOpener = null;
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !partyOverlay.hidden) {
+    event.preventDefault();
+    closePartyLobby();
+  }
+});
 async function createPartyRoom() {
   if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
   if (partyRoomCode) partySend("LEAVE");
