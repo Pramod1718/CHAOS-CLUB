@@ -1881,6 +1881,11 @@ function resetTouchInput() {
 // Mobile browsers can cancel active pointers while rotating or suspending a page.
 window.addEventListener("orientationchange", resetTouchInput);
 window.addEventListener("pagehide", resetTouchInput);
+// Release movement when a mobile browser backgrounds the game or loses focus.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetTouchInput();
+});
+window.addEventListener("blur", resetTouchInput);
 
 let previousGamepadButtons = { jump: false, dash: false };
 let previousMemoryPad = null;
