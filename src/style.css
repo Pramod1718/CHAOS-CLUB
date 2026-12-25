@@ -72,7 +72,7 @@ button { font: inherit; }
 .camera-hint { position: absolute; right: 17px; bottom: 13px; z-index: 2; color: #ffffffd9; font-size: 8px; font-weight: 1000; letter-spacing: 1.4px; text-shadow: 0 1px 4px #27445c; pointer-events: none; }
 .footer { height: 24px; flex: 0 0 24px; color: #69849a; font-size: 9px; font-weight: 1000; letter-spacing: 1.5px; }
 
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
   #app { min-height: 440px; padding-inline: 9px; }
   .topbar { height: 43px; flex-basis: 43px; }
   .brand { font-size: 13px; }
@@ -581,7 +581,7 @@ button { font: inherit; }
 
 
 /* Mobile usability: scrollable setup, touch camera and safe-area controls */
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
   html, body, #app { width: 100%; min-width: 320px; }
   body { overscroll-behavior: none; }
   #app {
@@ -619,7 +619,7 @@ button { font: inherit; }
   .party-dialog { max-height: none; }
   .memory-panel { bottom: max(12px, env(safe-area-inset-bottom)); }
 }
-@media (pointer: coarse) and (orientation: landscape) {
+@media (pointer: coarse) and (orientation: landscape), (any-pointer: coarse) and (orientation: landscape) {
   .mobile-controls { bottom: max(7px, env(safe-area-inset-bottom)); }
   .joystick { width: 76px; height: 76px; }
   .joystick-knob { width: 34px; height: 34px; }
@@ -630,7 +630,7 @@ button { font: inherit; }
 
 
 /* Final mobile pass: keep every overlay reachable on short and rotated screens. */
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
   .mobile-controls,
   .joystick,
   .action-button {
@@ -677,7 +677,7 @@ button { font: inherit; }
   .memory-panel { bottom: max(10px, env(safe-area-inset-bottom)); }
 }
 
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+@media (pointer: coarse) and (orientation: landscape), (any-pointer: coarse) and (orientation: landscape) and (max-height: 560px), (any-pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   #app { min-height: 0; }
   .screen-overlay {
     display: block;
@@ -706,6 +706,6 @@ button { font: inherit; }
   .dash-button { margin-bottom: 9px; }
 }
 
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
   .pause-overlay[hidden] { display: none !important; }
 }
