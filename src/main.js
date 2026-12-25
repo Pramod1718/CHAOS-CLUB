@@ -1794,8 +1794,8 @@ function bindJoystick() {
     joystickKnob.style.transform = "translate(0, 0)";
   };
   joystick.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || pointerId !== null) return;
     event.preventDefault();
-    if (pointerId !== null) return;
     pointerId = event.pointerId;
     try {
       joystick.setPointerCapture(event.pointerId);
