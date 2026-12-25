@@ -87,7 +87,20 @@ button { font: inherit; }
   .hud-tip { max-width: 42%; margin-top: 3px; padding: 7px 9px; font-size: 8px; letter-spacing: 0.5px; }
   .mobile-controls { position: absolute; inset: auto 14px max(12px, env(safe-area-inset-bottom)) 14px; z-index: 4; display: flex; align-items: end; justify-content: space-between; pointer-events: none; }
   .joystick-wrap, .action-controls, .action-button { pointer-events: auto; }
-  .camera-hint { display: none; }
+  .camera-hint {
+    display: block;
+    right: 50%;
+    bottom: 13px;
+    transform: translateX(50%);
+    padding: 6px 10px;
+    border: 1px solid #ffffff80;
+    border-radius: 20px;
+    background: #284a6b75;
+    font-size: 7px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .game-shell.memory-mode .camera-hint { display: none; }
   .footer { font-size: 7px; letter-spacing: 0.7px; }
   .dialog { padding: 22px 20px 18px; }
   .dialog-controls { gap: 5px; margin-top: 14px; }
