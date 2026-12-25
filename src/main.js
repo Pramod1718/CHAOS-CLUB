@@ -149,7 +149,7 @@ let prefersReducedMotion = reducedMotionQuery.matches;
 reducedMotionQuery.addEventListener("change", (event) => {
   prefersReducedMotion = event.matches;
 });
-const coarsePointerQuery = window.matchMedia("(pointer: coarse)");
+const coarsePointerQuery = window.matchMedia("(any-pointer: coarse)");
 const getRenderPixelRatio = () => Math.min(window.devicePixelRatio || 1, coarsePointerQuery.matches ? 1.25 : 1.7);
 const renderer = new THREE.WebGLRenderer({ antialias: !coarsePointerQuery.matches, powerPreference: "high-performance" });
 renderer.setPixelRatio(getRenderPixelRatio());
