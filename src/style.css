@@ -618,10 +618,10 @@ button { font: inherit; }
     width: min(430px, 100%);
     margin: 0 auto;
   }
-  .mode-option, .character-option, .color-option,
+  .mode-option, .character-option,
   .play-button, .party-launch, .pause-action, .party-action,
-  .memory-pad, .sound-button, .pause-button {
-    min-height: 42px;
+  .party-copy, .party-close, .memory-pad, .sound-button, .pause-button {
+    min-height: 44px;
   }
   .color-option { min-width: 28px; min-height: 28px; }
   .mobile-controls {
