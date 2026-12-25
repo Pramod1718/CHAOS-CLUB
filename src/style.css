@@ -301,7 +301,17 @@ button { font: inherit; }
 .sound-button:focus-visible { outline: 3px solid #385f83; outline-offset: 3px; }
 .pause-button { margin-left: 0; }
 @media (max-width: 760px) {
-  .sound-button { padding: 8px 9px; font-size: 7px; letter-spacing: .5px; }
+  .sound-button,
+  .pause-button {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 9px;
+    font-size: 7px;
+    letter-spacing: .5px;
+  }
 }
 
 
