@@ -4,8 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#8bdcf2" />
+    <meta name="color-scheme" content="light" />
     <meta name="description" content="CHAOS CLUB. Jump in, stay on the tiles, and survive the chaos." />
     <title>CHAOS CLUB | Party Games</title>
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
   </head>
   <body>
     <main id="app">
@@ -30,6 +32,7 @@
           <div class="hud-tip" id="status-value">FIND YOUR FEET</div>
           <button class="sound-button" id="sound-button" type="button" aria-label="Turn sound off" aria-pressed="true">SOUND ON</button>
           <button class="pause-button" id="pause-button" type="button" hidden aria-label="Pause game">PAUSE</button>
+          <div class="gamepad-status" id="gamepad-status" role="status" aria-live="polite" hidden></div>
         </div>
 
         <div class="match-feedback" aria-label="Round status">
@@ -39,6 +42,17 @@
           <div class="dash-status" id="dash-status" aria-live="polite">DASH READY</div>
         </div>
 
+        <section class="memory-panel" id="memory-panel" aria-label="Memory Mayhem controls" hidden>
+          <div class="memory-heading"><strong id="memory-round">PATTERN 01</strong><span id="memory-status" aria-live="polite">WATCH THE PATTERN</span></div>
+          <div class="memory-pads" role="group" aria-label="Repeat the four-pad sequence">
+            <button class="memory-pad memory-pad-0" type="button" data-pad="0" aria-label="Pad 1" disabled>1</button>
+            <button class="memory-pad memory-pad-1" type="button" data-pad="1" aria-label="Pad 2" disabled>2</button>
+            <button class="memory-pad memory-pad-2" type="button" data-pad="2" aria-label="Pad 3" disabled>3</button>
+            <button class="memory-pad memory-pad-3" type="button" data-pad="3" aria-label="Pad 4" disabled>4</button>
+          </div>
+          <small class="memory-hint">WATCH, THEN REPEAT · KEYS 1–4 ALSO WORK</small>
+        </section>
+
         <div class="screen-overlay" id="screen-overlay">
           <div class="dialog">
             <div class="dialog-kicker" id="dialog-kicker">WELCOME TO THE CLUB</div>
@@ -47,6 +61,10 @@
             <div class="mode-picker" role="group" aria-label="Choose a mini-game">
               <button class="mode-option is-selected" id="mode-fall" type="button" aria-pressed="true"><strong>01</strong><span>DON'T FALL</span><small>Survive the shifting floor</small></button>
               <button class="mode-option" id="mode-dodge" type="button" aria-pressed="false"><strong>02</strong><span>DODGE EVERYTHING</span><small>Jump over rolling hazards</small></button>
+              <button class="mode-option" id="mode-speed" type="button" aria-pressed="false"><strong>03</strong><span>SPEED MADNESS</span><small>Collect 12 golden orbs</small></button>
+              <button class="mode-option" id="mode-freeze" type="button" aria-pressed="false"><strong>04</strong><span>FREEZE!</span><small>Stop when the signal changes</small></button>
+              <button class="mode-option" id="mode-memory" type="button" aria-pressed="false"><strong>05</strong><span>MEMORY MAYHEM</span><small>Repeat the glowing pad pattern</small></button>
+              <button class="mode-option" id="mode-loot" type="button" aria-pressed="false"><strong>06</strong><span>GRAB THE LOOT</span><small>Collect coins, bags and treasure</small></button>
             </div>
             <div class="character-picker">
               <div class="picker-heading"><span>CHOOSE YOUR TOY</span><small id="character-name">BUBBLE BOT</small></div>
@@ -65,6 +83,12 @@
                 <button class="color-option" data-color="gold" aria-label="Gold, unlock at 35 XP" aria-pressed="false" type="button" disabled></button>
                 <button class="color-option" data-color="mint" aria-label="Mint, unlock at 75 XP" aria-pressed="false" type="button" disabled></button>
               </div>
+              <section class="daily-card" aria-label="Daily challenge" aria-live="polite">
+                <div class="daily-card-heading"><span>DAILY CHALLENGE</span><strong id="daily-reward">+20 XP</strong></div>
+                <b id="daily-title">ONE MORE ROUND</b>
+                <p id="daily-description">Finish a round today.</p>
+                <small id="daily-progress">0/1 ROUND</small>
+              </section>
               <div class="progress-card" aria-live="polite">
                 <div><span>CLUB XP</span><strong id="xp-value">0 XP</strong></div>
                 <p id="unlock-hint">Finish rounds to unlock GOLD at 35 XP and MINT at 75 XP.</p>
@@ -79,8 +103,28 @@
               </div>
             </div>
             <button id="play-button" class="play-button" type="button">LET'S PLAY <span aria-hidden="true">→</span></button>
+            <button id="open-party-button" class="party-launch" type="button" aria-haspopup="dialog" aria-controls="party-overlay">OPEN PARTY LOBBY</button>
             <div class="dialog-controls">MOVE <b>WASD</b> / <b>ARROWS</b><i></i> JUMP <b>SPACE</b><i></i> DASH <b>SHIFT</b></div>
           </div>
+        </div>
+
+
+        <div class="party-overlay" id="party-overlay" hidden>
+          <section class="party-dialog" role="dialog" aria-modal="true" aria-labelledby="party-title" aria-describedby="party-description">
+            <div class="dialog-kicker">CHAOS CLUB · PARTY SETUP</div>
+            <h2 id="party-title">PARTY <span>LOBBY</span></h2>
+            <p class="party-intro" id="party-description">Create a room or join one with a six-character code.</p>
+            <label class="party-field-label" for="party-name">YOUR PLAYER NAME</label>
+            <input class="party-input" id="party-name" type="text" inputmode="text" enterkeyhint="done" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="16" autocomplete="nickname" value="Player" />
+            <div class="party-actions"><button class="party-action primary" id="party-create" type="button">CREATE ROOM</button></div>
+            <div class="party-join-row"><input class="party-input party-code-input" id="party-code-input" type="text" inputmode="text" enterkeyhint="go" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" /><button class="party-action" id="party-join" type="button">JOIN</button></div>
+            <div class="party-room-card"><div class="party-room-top"><span>ROOM CODE</span><button id="party-copy" class="party-copy" type="button" disabled>COPY</button></div><strong id="party-room-code">------</strong><small id="party-status" role="status" aria-live="polite">Create a room or enter a code to join.</small></div>
+            <div class="party-player-heading"><span>PLAYERS</span><small id="party-player-count">0/8</small></div>
+            <ul class="party-player-list" id="party-player-list"><li class="party-empty">No room joined yet.</li></ul>
+            <div class="party-actions party-room-actions"><button class="party-action primary" id="party-ready" type="button" disabled>READY UP</button><button class="party-action primary" id="party-start" type="button" hidden disabled>START MATCH</button><button class="party-action quiet" id="party-leave" type="button" disabled>LEAVE ROOM</button></div>
+            <small class="party-local-note">PARTY PLAY: the host can start once everyone is ready. Toy characters appear and movement is shared during the round. Arena events are still simulated separately on each device.</small>
+            <button class="party-close" id="party-close" type="button">BACK TO GAME MENU</button>
+          </section>
         </div>
 
         <div class="pause-overlay" id="pause-overlay" hidden>
@@ -97,10 +141,10 @@
           </section>
         </div>
 
-        <div class="mobile-controls" aria-label="Touch controls">
+        <div class="mobile-controls" role="group" aria-label="Touch controls">
           <div class="joystick-wrap">
             <span class="control-caption">MOVE</span>
-            <div id="joystick" class="joystick" role="application" aria-label="Virtual joystick">
+            <div id="joystick" class="joystick" role="group" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D" aria-label="Virtual movement joystick. Use the arrow keys or WASD as an alternative.">
               <div id="joystick-knob" class="joystick-knob"></div>
             </div>
           </div>

@@ -1,7 +1,14 @@
 import * as THREE from "three";
 import "./style.css";
 import { createToyCharacter, animateToyCharacter } from "./game/character.js";
+import { normalizePlayerName } from "./game/lobby.js";
+import { createSeededRandom } from "./game/random.js";
 import { createAudioSystem } from "./game/audio.js";
+import { initializeCrazyGames } from "./game/crazygames.js";
+import { clearMovementKeys, shouldPauseForFocusLoss, shouldPauseForHiddenPage } from "./game/lifecycle.js";
+import { getGamepadMovement, getGamepadButtons, getConnectedGamepad, getGamepadLook, getGamepadMemoryPad, getGamepadStatus, requestGamepadRumble } from "./game/gamepad.js";
+import { getAvailableStorage } from "./game/storage.js";
+import { getDailyChallenge, createDailyState, applyDailyResult } from "./game/daily-challenge.js";
 import {
   GAME_DURATION,
   WAVE_INTERVAL,
@@ -12,12 +19,24 @@ import {
   hasSafeSupport,
   chooseWaveTiles,
   isHazardCollision,
+  isFreezeInputViolation,
+  getFreezeDuration,
+  getNextFreezeDelay,
+  createMemorySequence,
+  evaluateMemoryTap,
+  getLootValue,
+  addLootScore,
   calculateRoundXp,
   getUnlockedColorIds,
   getUnlockedAchievementIds
 } from "./game/rules.js";
 
 const container = document.querySelector("#game-container");
+const gameShell = document.querySelector(".game-shell");
+const memoryPanel = document.querySelector("#memory-panel");
+const memoryRoundLabel = document.querySelector("#memory-round");
+const memoryStatus = document.querySelector("#memory-status");
+const memoryPads = [...document.querySelectorAll(".memory-pad")];
 const countdownOverlay = document.querySelector("#countdown-overlay");
 const countdownValue = document.querySelector("#countdown-value");
 const countdownLabel = document.querySelector("#countdown-label");
@@ -30,8 +49,43 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogCopy = document.querySelector("#dialog-copy");
 const playButton = document.querySelector("#play-button");
 const pauseButton = document.querySelector("#pause-button");
+const gamepadStatus = document.querySelector("#gamepad-status");
 const soundButton = document.querySelector("#sound-button");
 const audio = createAudioSystem();
+let crazyGamesBridge = null;
+let crazyGameplayActive = false;
+let platformMuted = false;
+let userMuted = false;
+function syncSoundSetting() {
+  const muted = platformMuted || userMuted;
+  audio.setMuted(muted);
+  soundButton.textContent = platformMuted ? "MUTED BY PLATFORM" : muted ? "SOUND OFF" : "SOUND ON";
+  soundButton.disabled = platformMuted;
+  soundButton.setAttribute("aria-pressed", String(!muted));
+  soundButton.setAttribute("aria-label", platformMuted ? "Audio muted by CrazyGames settings" : muted ? "Turn sound on" : "Turn sound off");
+}
+function startCrazyGameplay() {
+  if (crazyGameplayActive) return;
+  crazyGameplayActive = true;
+  crazyGamesBridge?.gameplayStart();
+}
+function stopCrazyGameplay() {
+  if (!crazyGameplayActive) return;
+  crazyGameplayActive = false;
+  crazyGamesBridge?.gameplayStop();
+}
+initializeCrazyGames({
+  onMuteChange: (muted) => {
+    platformMuted = muted;
+    syncSoundSetting();
+  }
+}).then((bridge) => {
+  crazyGamesBridge = bridge;
+  if (!bridge) return;
+  syncSoundSetting();
+  if (crazyGameplayActive && state.running && !state.paused) bridge.gameplayStart();
+  if (bridge.storage) attachCrazyGamesStorage(bridge.storage);
+});
 let lastTileDropSoundAt = -Infinity;
 const pauseOverlay = document.querySelector("#pause-overlay");
 const resumeButton = document.querySelector("#resume-button");
@@ -48,6 +102,10 @@ const characterButtons = [
 const colorButtons = [...document.querySelectorAll(".color-option")];
 const fallModeButton = document.querySelector("#mode-fall");
 const dodgeModeButton = document.querySelector("#mode-dodge");
+const speedModeButton = document.querySelector("#mode-speed");
+const freezeModeButton = document.querySelector("#mode-freeze");
+const memoryModeButton = document.querySelector("#mode-memory");
+const lootModeButton = document.querySelector("#mode-loot");
 const modeLabel = document.querySelector("#mode-label");
 const joystick = document.querySelector("#joystick");
 const joystickKnob = document.querySelector("#joystick-knob");
@@ -56,6 +114,28 @@ const dashButton = document.querySelector("#dash-button");
 const roundProgress = document.querySelector("#round-progress");
 const roundProgressFill = document.querySelector("#round-progress-fill");
 const dashStatus = document.querySelector("#dash-status");
+const dailyTitle = document.querySelector("#daily-title");
+const dailyDescription = document.querySelector("#daily-description");
+const dailyProgress = document.querySelector("#daily-progress");
+const dailyReward = document.querySelector("#daily-reward");
+const partyOverlay = document.querySelector("#party-overlay");
+const openPartyButton = document.querySelector("#open-party-button");
+const partyCloseButton = document.querySelector("#party-close");
+const partyNameInput = document.querySelector("#party-name");
+const partyCodeInput = document.querySelector("#party-code-input");
+const partyCreateButton = document.querySelector("#party-create");
+const partyJoinButton = document.querySelector("#party-join");
+const partyCopyButton = document.querySelector("#party-copy");
+const partyReadyButton = document.querySelector("#party-ready");
+const partyLeaveButton = document.querySelector("#party-leave");
+const partyStartButton = document.querySelector("#party-start");
+const partyRoomCodeLabel = document.querySelector("#party-room-code");
+const partyStatus = document.querySelector("#party-status");
+const partyPlayerCount = document.querySelector("#party-player-count");
+const partyPlayerList = document.querySelector("#party-player-list");
+const configuredPartyServer = import.meta.env.VITE_PARTY_SERVER_URL?.trim();
+const partyServerUrl = configuredPartyServer || (import.meta.env.DEV ? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.hostname}:3001` : "");
+if (!partyServerUrl) openPartyButton.hidden = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bdcf2);
@@ -64,9 +144,16 @@ scene.fog = new THREE.Fog(0x8bdcf2, 24, 58);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
 camera.position.set(0, 8.2, 10.8);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-renderer.shadowMap.enabled = true;
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let prefersReducedMotion = reducedMotionQuery.matches;
+reducedMotionQuery.addEventListener("change", (event) => {
+  prefersReducedMotion = event.matches;
+});
+const coarsePointerQuery = window.matchMedia("(any-pointer: coarse)");
+const getRenderPixelRatio = () => Math.min(window.devicePixelRatio || 1, coarsePointerQuery.matches ? 1.25 : 1.7);
+const renderer = new THREE.WebGLRenderer({ antialias: !coarsePointerQuery.matches, powerPreference: "high-performance" });
+renderer.setPixelRatio(getRenderPixelRatio());
+renderer.shadowMap.enabled = !coarsePointerQuery.matches;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -77,7 +164,7 @@ scene.add(new THREE.HemisphereLight(0xe8fbff, 0x7184a0, 2.1));
 const sun = new THREE.DirectionalLight(0xfff5dc, 3.1);
 sun.position.set(-7, 13, 8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(coarsePointerQuery.matches ? 512 : 1024, coarsePointerQuery.matches ? 512 : 1024);
 sun.shadow.camera.left = -15;
 sun.shadow.camera.right = 15;
 sun.shadow.camera.top = 15;
@@ -202,13 +289,14 @@ const suitColors = {
   mint: { label: "MINT", value: 0x65cbb0, accent: 0xffd8a8 }
 };
 const PROGRESS_KEY = "chaos-club-progress-v1";
+let progressStorage = getAvailableStorage(() => window.localStorage);
 const xpValue = document.querySelector("#xp-value");
 const unlockHint = document.querySelector("#unlock-hint");
 const achievementCount = document.querySelector("#achievement-count");
 const achievementChips = [...document.querySelectorAll("[data-achievement]")];
 function loadProgress() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+    const saved = JSON.parse(progressStorage.getItem(PROGRESS_KEY) || "{}");
     return {
       xp: Number.isFinite(saved.xp) ? Math.max(0, saved.xp) : 0,
       roundsPlayed: Number.isFinite(saved.roundsPlayed) ? Math.max(0, saved.roundsPlayed) : 0,
@@ -220,8 +308,40 @@ function loadProgress() {
   }
 }
 let progression = loadProgress();
+const dailyChallenge = getDailyChallenge();
+const DAILY_KEY = "chaos-club-daily-v1";
+function loadDailyState() {
+  try { return createDailyState(dailyChallenge, JSON.parse(progressStorage.getItem(DAILY_KEY) || "null")); }
+  catch { return createDailyState(dailyChallenge); }
+}
+let dailyState = loadDailyState();
+function attachCrazyGamesStorage(storage) {
+  try {
+    const legacyStorage = getAvailableStorage(() => window.localStorage);
+    for (const key of [PROGRESS_KEY, DAILY_KEY]) {
+      const legacyValue = legacyStorage.getItem(key);
+      if (storage.getItem(key) === null && legacyValue !== null) storage.setItem(key, legacyValue);
+    }
+    progressStorage = storage;
+    progression = loadProgress();
+    dailyState = loadDailyState();
+    syncProgressUI();
+    syncDailyUI();
+  } catch (error) {
+    console.warn("CrazyGames cloud save is unavailable. Keeping local progress.", error);
+  }
+}
+function syncDailyUI() {
+  dailyTitle.textContent = dailyChallenge.title;
+  dailyDescription.textContent = dailyChallenge.description;
+  dailyProgress.textContent = dailyState.completed ? "COMPLETED" : `${dailyState.progress}/${dailyChallenge.target} ${dailyChallenge.unit.toUpperCase()}`;
+  dailyReward.textContent = dailyState.completed ? "REWARD CLAIMED" : `+${dailyChallenge.reward} XP`;
+}
+function saveDailyState() {
+  try { progressStorage.setItem(DAILY_KEY, JSON.stringify(dailyState)); } catch { /* Local storage may be unavailable. */ }
+}
 function saveProgress() {
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
+  try { progressStorage.setItem(PROGRESS_KEY, JSON.stringify(progression)); } catch { /* Storage may be unavailable in private browsing. */ }
 }
 function syncProgressUI() {
   const unlocked = getUnlockedColorIds(progression.xp);
@@ -247,12 +367,29 @@ let selectedLook = 0;
 let selectedColor = "coral";
 let character = createToyCharacter(THREE, { ...characterLooks[0], bodyColor: suitColors.coral.value, accentColor: suitColors.coral.accent });
 const hazards = [];
+const remotePlayers = new Map();
+let lastPartySyncAt = 0;
+const pickups = [];
+const lootItems = [];
+const pickupGeometry = new THREE.OctahedronGeometry(0.38, 0);
+const pickupMaterial = new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xc47a16, emissiveIntensity: 0.7, metalness: 0.12, roughness: 0.28 });
+const pickupRingGeometry = new THREE.TorusGeometry(0.56, 0.045, 8, 24);
+const pickupRingMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0a8 });
+const lootGeometries = [new THREE.OctahedronGeometry(0.27, 0), new THREE.SphereGeometry(0.3, 12, 10), new THREE.BoxGeometry(0.52, 0.42, 0.42)];
+const lootMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xb87512, emissiveIntensity: 0.5, metalness: 0.25, roughness: 0.3 }),
+  new THREE.MeshStandardMaterial({ color: 0xff9b83, emissive: 0x9b3d2b, emissiveIntensity: 0.28, roughness: 0.48 }),
+  new THREE.MeshStandardMaterial({ color: 0x9db9f2, emissive: 0x405eaa, emissiveIntensity: 0.35, metalness: 0.18, roughness: 0.32 })
+];
+const lootRingGeometry = new THREE.TorusGeometry(0.48, 0.035, 7, 20);
+const lootRingMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
 
 const particles = [];
 const particleGeometry = new THREE.SphereGeometry(0.075, 7, 6);
 const particleColors = { mint: 0x9cf0d0, gold: 0xffd16a, coral: 0xff8b72, blue: 0x8bdcf2, white: 0xffffff };
 
 function spawnBurst(x, y, z, color = particleColors.mint, count = 12, power = 2.1) {
+  if (prefersReducedMotion) return;
   for (let i = 0; i < count; i += 1) {
     if (particles.length >= 110) {
       const oldest = particles.shift();
@@ -270,6 +407,14 @@ function spawnBurst(x, y, z, color = particleColors.mint, count = 12, power = 2.
 }
 
 function updateParticles(dt) {
+  if (prefersReducedMotion) {
+    for (const particle of particles) {
+      scene.remove(particle.mesh);
+      particle.material.dispose();
+    }
+    particles.length = 0;
+    return;
+  }
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     const particle = particles[i];
     particle.life -= dt;
@@ -337,6 +482,7 @@ const state = {
   nextWaveAt: WAVE_INTERVAL,
   wave: 0,
   cameraYaw: 0,
+  cameraPitch: 0,
   move: { x: 0, y: 0 },
   velocityX: 0,
   velocityZ: 0,
@@ -354,6 +500,21 @@ const state = {
   mode: "fall",
   nextHazardAt: 950,
   hazardsDodged: 0,
+  pickupsCollected: 0,
+  freezeActive: false,
+  freezeUntil: 0,
+  nextFreezeAt: 2800,
+  freezesSurvived: 0,
+  memorySequence: [],
+  memoryIndex: 0,
+  memoryRevealIndex: 0,
+  memoryLitPad: -1,
+  memoryPhase: "idle",
+  memoryNextAt: 0,
+  memoryRound: 1,
+  memoryStarted: false,
+  lootScore: 0,
+  nextLootAt: 900,
   countdownRemaining: 0
 };
 
@@ -361,6 +522,8 @@ const clock = new THREE.Clock();
 const cameraTarget = new THREE.Vector3(0, 1.2, 0);
 const cameraDesired = new THREE.Vector3();
 let elapsedTime = 0;
+let matchRandom = Math.random;
+let roundPausedAt = 0;
 
 function updateMatchFeedback() {
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
@@ -449,28 +612,235 @@ function setMode(mode) {
   state.mode = mode;
   fallModeButton.classList.toggle("is-selected", mode === "fall");
   dodgeModeButton.classList.toggle("is-selected", mode === "dodge");
+  speedModeButton.classList.toggle("is-selected", mode === "speed");
+  freezeModeButton.classList.toggle("is-selected", mode === "freeze");
+  memoryModeButton.classList.toggle("is-selected", mode === "memory");
+  lootModeButton.classList.toggle("is-selected", mode === "loot");
   fallModeButton.setAttribute("aria-pressed", String(mode === "fall"));
   dodgeModeButton.setAttribute("aria-pressed", String(mode === "dodge"));
-  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
-  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : "DODGE<br /><span>EVERYTHING!</span>";
+  speedModeButton.setAttribute("aria-pressed", String(mode === "speed"));
+  freezeModeButton.setAttribute("aria-pressed", String(mode === "freeze"));
+  memoryModeButton.setAttribute("aria-pressed", String(mode === "memory"));
+  lootModeButton.setAttribute("aria-pressed", String(mode === "loot"));
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
+  modeLabel.textContent = mode === "fall" ? "DON'T FALL" : mode === "dodge" ? "DODGE EVERYTHING" : mode === "speed" ? "SPEED MADNESS" : mode === "freeze" ? "FREEZE!" : mode === "memory" ? "MEMORY MAYHEM" : "GRAB THE LOOT";
+  dialogTitle.innerHTML = mode === "fall" ? "DON'T<br /><span>FALL!</span>" : mode === "dodge" ? "DODGE<br /><span>EVERYTHING!</span>" : mode === "speed" ? "SPEED<br /><span>MADNESS!</span>" : mode === "freeze" ? "FREEZE<br /><span>DON'T MOVE!</span>" : mode === "memory" ? "MEMORY<br /><span>MAYHEM!</span>" : "GRAB<br /><span>THE LOOT!</span>";
   dialogCopy.textContent = mode === "fall"
     ? "The floor is your friend. Until it isn't. Keep moving, dodge the glowing tiles and stay in the arena for 45 seconds."
-    : "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds.";
+    : mode === "dodge" ? "Rolling hazards are coming from every side. Keep moving and jump over them. Survive for 45 seconds."
+    : mode === "speed" ? "Collect 12 golden energy orbs before the timer runs out. Move fast and sweep the arena!" : mode === "freeze" ? "Move while the signal says MOVE. Stop completely when FREEZE appears. Any movement during a freeze ends your round." : mode === "memory" ? "Watch the four glowing pads, then repeat the sequence in the same order. Each correct pattern gets longer. Make it through 45 seconds!" : "Race around the arena to collect treasure. Coins are worth 1, loot bags 3 and treasure chests 5. Reach 18 points before the 45-second timer ends!";
   playButton.innerHTML = "LET'S PLAY <span aria-hidden=\"true\">→</span>";
 }
 
-function spawnHazard() {
-  const axis = Math.random() < 0.5 ? "x" : "z";
-  const lane = (Math.floor(Math.random() * 7) - 3) * grid.stride;
-  const fromNegative = Math.random() < 0.5;
+function beginMemorySequence() {
+  state.memorySequence = createMemorySequence(Math.min(8, state.memoryRound + 2), matchRandom);
+  state.memoryIndex = 0;
+  state.memoryRevealIndex = 0;
+  state.memoryLitPad = -1;
+  state.memoryPhase = "reveal";
+  state.memoryNextAt = state.elapsed + 450;
+  memoryRoundLabel.textContent = "PATTERN " + String(state.memoryRound).padStart(2, "0");
+  memoryStatus.textContent = "WATCH THE PATTERN";
+  memoryPads.forEach((pad) => { pad.disabled = true; pad.classList.remove("is-lit", "is-tapped"); });
+}
+
+function updateMemoryMode() {
+  if (state.memoryPhase === "between" && state.elapsed >= state.memoryNextAt) {
+    beginMemorySequence();
+    return;
+  }
+  if (state.memoryPhase !== "reveal" || state.elapsed < state.memoryNextAt) return;
+  if (state.memoryLitPad !== -1) {
+    memoryPads[state.memoryLitPad].classList.remove("is-lit");
+    state.memoryLitPad = -1;
+    state.memoryNextAt = state.elapsed + 160;
+    return;
+  }
+  if (state.memoryRevealIndex < state.memorySequence.length) {
+    state.memoryLitPad = state.memorySequence[state.memoryRevealIndex];
+    memoryPads[state.memoryLitPad].classList.add("is-lit");
+    state.memoryRevealIndex += 1;
+    state.memoryNextAt = state.elapsed + 500;
+    audio.play("warning");
+    return;
+  }
+  state.memoryPhase = "input";
+  memoryStatus.textContent = "YOUR TURN!";
+  memoryPads.forEach((pad) => { pad.disabled = false; });
+}
+
+function handleMemoryTap(padIndex) {
+  if (!state.running || state.paused || state.mode !== "memory" || state.countdownRemaining > 0 || state.memoryPhase !== "input") return;
+  const result = evaluateMemoryTap(state.memorySequence, state.memoryIndex, padIndex);
+  memoryPads.forEach((pad) => pad.classList.remove("is-tapped"));
+  memoryPads[padIndex]?.classList.add("is-tapped");
+  if (!result.correct) {
+    finishGame(false);
+    return;
+  }
+  state.memoryIndex = result.nextIndex;
+  audio.play("dodge");
+  if (result.complete) {
+    state.memoryRound += 1;
+    waveValue.textContent = String(state.memoryRound).padStart(2, "0");
+    state.memoryPhase = "between";
+    state.memoryNextAt = state.elapsed + 700;
+    memoryStatus.textContent = "NICE! NEXT PATTERN";
+    memoryPads.forEach((pad) => { pad.disabled = true; });
+  }
+}
+
+function clearLoot() {
+  for (const item of lootItems) {
+    scene.remove(item.group);
+  }
+  lootItems.length = 0;
+}
+
+function spawnLoot() {
+  if (lootItems.length >= 4 || state.lootScore >= 18) return;
+  const value = getLootValue(matchRandom);
+  let x = 0, z = 0;
+  for (let attempt = 0; attempt < 18; attempt += 1) {
+    const column = Math.floor(matchRandom() * grid.columns);
+    const row = Math.floor(matchRandom() * grid.rows);
+    x = grid.minX + column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + row * grid.stride + grid.tileSize / 2;
+    if (Math.hypot(x - character.position.x, z - character.position.z) > 1.8 && !lootItems.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.05)) break;
+  }
+  const kind = value === 1 ? 0 : value === 3 ? 1 : 2;
+  const group = new THREE.Group();
+  const treasure = new THREE.Mesh(lootGeometries[kind], lootMaterials[kind]);
+  treasure.position.y = 0.25;
+  group.add(treasure);
+  const ring = new THREE.Mesh(lootRingGeometry, lootRingMaterial);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.05;
+  group.add(ring);
+  if (kind === 2) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.46, 0.45), lootMaterials[0]);
+    band.position.y = 0.25;
+    group.add(band);
+  }
+  group.position.set(x, 0.78, z);
+  scene.add(group);
+  lootItems.push({ group, value, phase: matchRandom() * Math.PI * 2 });
+}
+
+function updateLoot(dt) {
+  if (state.elapsed >= state.nextLootAt && lootItems.length < 4 && state.lootScore < 18) {
+    spawnLoot();
+    state.nextLootAt = state.elapsed + 1250;
+  }
+  for (let i = lootItems.length - 1; i >= 0; i -= 1) {
+    const item = lootItems[i];
+    item.phase += dt * 2.5;
+    item.group.rotation.y += dt * 1.15;
+    item.group.position.y = 0.78 + Math.sin(item.phase) * 0.12;
+    if (Math.hypot(character.position.x - item.group.position.x, character.position.z - item.group.position.z) < 0.92) {
+      const result = addLootScore(state.lootScore, item.value);
+      state.lootScore = result.score;
+      spawnBurst(item.group.position.x, 0.85, item.group.position.z, item.value === 1 ? particleColors.gold : item.value === 3 ? particleColors.coral : particleColors.blue, 12 + item.value * 2, 1.8);
+      scene.remove(item.group);
+      lootItems.splice(i, 1);
+      waveValue.textContent = String(state.lootScore).padStart(2, "0");
+      audio.play("dodge");
+      statusValue.textContent = result.complete ? "TREASURE TARGET REACHED!" : item.value === 5 ? "BIG TREASURE! +5" : item.value === 3 ? "LOOT BAG! +3" : "COIN COLLECTED! +1";
+      if (result.complete) {
+        finishGame(true);
+        return;
+      }
+    }
+  }
+}
+
+function clearPickups() {
+  for (const pickup of pickups) scene.remove(pickup.group);
+  pickups.length = 0;
+}
+
+function spawnPickup(sharedEvent = null) {
+  if (pickups.length >= 5 || state.pickupsCollected >= 12) return;
+  if (sharedEvent && pickups.some((item) => item.pickupId === sharedEvent.pickupId)) return;
+  let x = 0, z = 0;
+  if (sharedEvent && Number.isInteger(sharedEvent.column) && Number.isInteger(sharedEvent.row)) {
+    x = grid.minX + sharedEvent.column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + sharedEvent.row * grid.stride + grid.tileSize / 2;
+  } else for (let attempt = 0; attempt < 16; attempt += 1) {
+    const column = Math.floor(matchRandom() * grid.columns);
+    const row = Math.floor(matchRandom() * grid.rows);
+    x = grid.minX + column * grid.stride + grid.tileSize / 2;
+    z = grid.minZ + row * grid.stride + grid.tileSize / 2;
+    if (Math.hypot(x - character.position.x, z - character.position.z) > 2.4 && !pickups.some((item) => Math.hypot(item.group.position.x - x, item.group.position.z - z) < 1.2)) break;
+  }
+  const group = new THREE.Group();
+  const gem = new THREE.Mesh(pickupGeometry, pickupMaterial);
+  const ring = new THREE.Mesh(pickupRingGeometry, pickupRingMaterial);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.25;
+  group.add(gem, ring);
+  group.position.set(x, 0.85, z);
+  scene.add(group);
+  pickups.push({ group, phase: matchRandom() * Math.PI * 2, pickupId: sharedEvent?.pickupId ?? null, requested: false });
+}
+
+function applySharedPickupCollection(message) {
+  const index = pickups.findIndex((pickup) => pickup.pickupId === message.pickupId);
+  if (index >= 0) {
+    const pickup = pickups[index];
+    spawnBurst(pickup.group.position.x, 0.9, pickup.group.position.z, particleColors.gold, 15, 2.2);
+    scene.remove(pickup.group);
+    pickups.splice(index, 1);
+  }
+  state.pickupsCollected = Math.max(state.pickupsCollected, Number(message.collected) || 0);
+  waveValue.textContent = String(state.pickupsCollected).padStart(2, "0");
+  audio.play("dodge");
+  statusValue.textContent = message.collectorId === partyClientId ? "NICE PICKUP!" : "A PLAYER GOT AN ORB!";
+}
+function updatePickups(dt) {
+  for (let i = pickups.length - 1; i >= 0; i -= 1) {
+    const pickup = pickups[i];
+    pickup.phase += dt * 2.8;
+    pickup.group.rotation.y += dt * 1.7;
+    pickup.group.position.y = 0.82 + Math.sin(pickup.phase) * 0.14;
+    if (Math.hypot(character.position.x - pickup.group.position.x, character.position.z - pickup.group.position.z) < 0.88) {
+      if (partyRoomCode && pickup.pickupId !== null) {
+        if (!pickup.requested) {
+          pickup.requested = partySend("COLLECT_PICKUP", { pickupId: pickup.pickupId });
+        }
+        continue;
+      }
+      spawnBurst(pickup.group.position.x, 0.9, pickup.group.position.z, particleColors.gold, 15, 2.2);
+      scene.remove(pickup.group);
+      pickups.splice(i, 1);
+      state.pickupsCollected += 1;
+      waveValue.textContent = String(state.pickupsCollected).padStart(2, "0");
+      audio.play("dodge");
+      statusValue.textContent = state.pickupsCollected >= 12 ? "ALL ORBS COLLECTED!" : "NICE PICKUP!";
+      if (state.pickupsCollected >= 12) { finishGame(true); return; }
+      if (pickups.length < 5) spawnPickup();
+    }
+  }
+}
+
+function spawnHazard(sharedEvent = null) {
+  const axis = sharedEvent?.axis ?? (matchRandom() < 0.5 ? "x" : "z");
+  const lane = Number.isInteger(sharedEvent?.laneIndex) ? sharedEvent.laneIndex * grid.stride : (Math.floor(matchRandom() * 7) - 3) * grid.stride;
+  const fromNegative = typeof sharedEvent?.fromNegative === "boolean" ? sharedEvent.fromNegative : matchRandom() < 0.5;
   const start = fromNegative ? -grid.width / 2 - 1 : grid.width / 2 + 1;
-  const speed = (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
+  const speed = Number.isFinite(sharedEvent?.speed) ? sharedEvent.speed : (fromNegative ? 1 : -1) * (4.2 + Math.min(2.6, state.elapsed / 18000));
   const material = new THREE.MeshStandardMaterial({ color: 0xff6e64, roughness: 0.42, metalness: 0.04, emissive: 0x8f211b, emissiveIntensity: 0.38 });
   const mesh = new THREE.Mesh(hazardGeometry, material);
   const ring = new THREE.Mesh(hazardRingGeometry, hazardRingMaterial);
   const x = axis === "x" ? start : lane;
   const z = axis === "z" ? start : lane;
   mesh.position.set(x, 0.63, z);
+  if (Number.isFinite(sharedEvent?.spawnAt)) {
+    const age = Math.max(0, (Date.now() - sharedEvent.spawnAt) / 1000);
+    if (axis === "x") mesh.position.x += speed * age;
+    else mesh.position.z += speed * age;
+  }
   ring.position.copy(mesh.position);
   ring.rotation.x = Math.PI / 2;
   mesh.castShadow = true;
@@ -480,6 +850,7 @@ function spawnHazard() {
   audio.play("hazard");
 }
 
+let partyCollisionPending = false;
 function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i -= 1) {
     const hazard = hazards[i];
@@ -505,6 +876,14 @@ function updateHazards(dt) {
       continue;
     }
     if (isHazardCollision(character.position.x, character.position.z, state.jumpHeight, hazard.mesh.position.x, hazard.mesh.position.z)) {
+      if (partyRoomCode) {
+        if (!partyCollisionPending) {
+          partyCollisionPending = true;
+          spawnBurst(character.position.x, 0.7, character.position.z, particleColors.coral, 22, 3.1);
+          statusValue.textContent = "HIT! CHECKING RESULT...";
+        }
+        return;
+      }
       spawnBurst(character.position.x, 0.7, character.position.z, particleColors.coral, 22, 3.1);
       finishGame(false);
       return;
@@ -512,10 +891,26 @@ function updateHazards(dt) {
   }
 }
 
+function applySharedTileWave(message) {
+  if (!Array.isArray(message.tileIds)) return;
+  const ids = [...new Set(message.tileIds)].filter((id) => Number.isInteger(id) && id >= 0 && id < tiles.length);
+  if (!ids.length) return;
+  state.wave = Number.isInteger(message.wave) ? message.wave : state.wave + 1;
+  waveValue.textContent = String(state.wave).padStart(2, "0");
+  const untilSpawn = Number.isFinite(message.spawnAt) ? message.spawnAt - Date.now() : 0;
+  const dropAt = elapsedTime + untilSpawn + WARNING_DURATION;
+  for (const id of ids) {
+    if (dropAt <= elapsedTime) setTileState(tiles[id], "gone", dropAt);
+    else setTileState(tiles[id], "warning", elapsedTime + untilSpawn);
+  }
+  audio.play("warning");
+  statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
+}
+
 function startWave() {
   state.wave += 1;
   waveValue.textContent = String(state.wave).padStart(2, "0");
-  const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(Math.random() * 2));
+  const ids = chooseWaveTiles(tiles.map((tile) => ({ id: tile.userData.id, state: tile.userData.state })), 4 + Math.floor(matchRandom() * 2), matchRandom);
   for (const id of ids) setTileState(tiles[id], "warning");
   audio.play("warning");
   statusValue.textContent = "GLOWING TILES ARE ABOUT TO DROP";
@@ -544,6 +939,8 @@ function updateTiles(now) {
 }
 
 function clearHazards() {
+  clearPickups();
+  clearLoot();
   for (const hazard of hazards) {
     scene.remove(hazard.mesh);
     scene.remove(hazard.ring);
@@ -562,6 +959,25 @@ function resetArena() {
   state.nextWaveAt = WAVE_INTERVAL;
   state.nextHazardAt = 950;
   state.hazardsDodged = 0;
+  state.pickupsCollected = 0;
+  clearLoot();
+  state.lootScore = 0;
+  state.nextLootAt = 900;
+  state.freezeActive = false;
+  state.freezeUntil = 0;
+  state.nextFreezeAt = 2800;
+  state.freezesSurvived = 0;
+  state.memorySequence = [];
+  state.memoryIndex = 0;
+  state.memoryRevealIndex = 0;
+  state.memoryLitPad = -1;
+  state.memoryPhase = "idle";
+  state.memoryNextAt = 0;
+  state.memoryRound = 1;
+  state.memoryStarted = false;
+  memoryPads.forEach((pad) => { pad.disabled = true; pad.classList.remove("is-lit", "is-tapped"); });
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
   state.wave = 0;
   state.velocityX = 0;
   state.velocityZ = 0;
@@ -577,12 +993,324 @@ function resetArena() {
   character.position.set(0, 0, 0);
   character.rotation.set(0, 0, 0);
   character.visible = true;
-  waveValue.textContent = "01";
+  waveValue.textContent = state.mode === "loot" ? "00" : "01";
+  const waveLabel = document.querySelector(".wave-card .hud-label");
+  if (waveLabel) waveLabel.textContent = state.mode === "loot" ? "SCORE" : "ROUND";
   timeValue.textContent = String(GAME_DURATION);
-  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : "WATCH FOR ROLLING HAZARDS";
-  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : "DODGE EVERYTHING";
+  statusValue.textContent = state.mode === "fall" ? "GO FIND YOUR FEET" : state.mode === "dodge" ? "WATCH FOR ROLLING HAZARDS" : state.mode === "speed" ? "COLLECT 12 GOLDEN ORBS" : state.mode === "freeze" ? "MOVE WHEN THE SIGNAL SAYS GO" : state.mode === "memory" ? "WATCH THE PATTERN" : "COLLECT TREASURE";
+  modeLabel.textContent = state.mode === "fall" ? "DON'T FALL" : state.mode === "dodge" ? "DODGE EVERYTHING" : state.mode === "speed" ? "SPEED MADNESS" : state.mode === "freeze" ? "FREEZE!" : "MEMORY MAYHEM";
   resetJoystick();
 }
+
+
+const remoteSuitPalette = [0x579fe0, 0x9b83df, 0x8ecb64, 0xe4b84f, 0x65cbb0, 0xff8b62, 0x7c9fce];
+function removeRemotePlayer(id) {
+  const remote = remotePlayers.get(id);
+  if (!remote) return;
+  scene.remove(remote.mesh);
+  remotePlayers.delete(id);
+}
+function syncRemotePlayers(players) {
+  const ids = new Set(players.map((player) => player.id));
+  for (const id of remotePlayers.keys()) if (!ids.has(id)) removeRemotePlayer(id);
+  players.forEach((player, index) => {
+    if (player.id === partyClientId) return;
+    let remote = remotePlayers.get(player.id);
+    if (!remote) {
+      const mesh = createToyCharacter(THREE, {
+        bodyColor: remoteSuitPalette[index % remoteSuitPalette.length],
+        headColor: 0xffd2a3,
+        shoeColor: 0x394c78,
+        accentColor: 0xffd166
+      });
+      mesh.scale.setScalar(0.78);
+      mesh.visible = state.running;
+      scene.add(mesh);
+      remote = { mesh, target: new THREE.Vector3(), targetYaw: 0, name: player.name };
+      remotePlayers.set(player.id, remote);
+    }
+    remote.name = player.name;
+  });
+}
+function resetRemotePlayerPositions() {
+  for (const remote of remotePlayers.values()) {
+    remote.target.set(0, 0, 0);
+    remote.mesh.position.set(0, 0, 0);
+    remote.targetYaw = 0;
+    remote.mesh.rotation.y = 0;
+  }
+}
+function applyRemotePosition(message) {
+  const remote = remotePlayers.get(message.playerId);
+  if (!remote || !Number.isFinite(message.x) || !Number.isFinite(message.z)) return;
+  remote.target.set(message.x, Number.isFinite(message.y) ? message.y : 0, message.z);
+  remote.targetYaw = Number.isFinite(message.rotation) ? message.rotation : 0;
+}
+function updateRemotePlayers(dt) {
+  for (const remote of remotePlayers.values()) {
+    remote.mesh.visible = state.running;
+    if (!state.running) continue;
+    remote.mesh.position.lerp(remote.target, 1 - Math.exp(-18 * dt));
+    const yawDelta = Math.atan2(Math.sin(remote.targetYaw - remote.mesh.rotation.y), Math.cos(remote.targetYaw - remote.mesh.rotation.y));
+    remote.mesh.rotation.y += yawDelta * (1 - Math.exp(-16 * dt));
+    animateToyCharacter(remote.mesh, { moveAmount: remote.mesh.position.distanceTo(remote.target) > 0.04 ? 0.65 : 0 }, elapsedTime / 1000);
+  }
+}
+function broadcastLocalPosition() {
+  if (!partyRoomCode || !state.running || state.paused || state.countdownRemaining > 0) return;
+  if (elapsedTime - lastPartySyncAt < 50) return;
+  lastPartySyncAt = elapsedTime;
+  partySend("MOVE", {
+    x: Number(character.position.x.toFixed(3)),
+    y: Number(character.position.y.toFixed(3)),
+    z: Number(character.position.z.toFixed(3)),
+    rotation: Number(character.rotation.y.toFixed(3))
+  });
+}
+let partyClientId = window.crypto?.randomUUID?.() ?? "p-" + Math.random().toString(36).slice(2);
+let partySocket = null;
+let partyServerReady = false;
+let partyRoomCode = "";
+let partyIsHost = false;
+let partyIsReady = false;
+let partyPlayers = [];
+let partyJoinTimer = 0;
+function partySend(type, data = {}) {
+  if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return false;
+  partySocket.send(JSON.stringify({ type, ...data }));
+  return true;
+}
+function renderPartyLobby() {
+  partyRoomCodeLabel.textContent = partyRoomCode || "------";
+  partyCopyButton.disabled = !partyRoomCode;
+  partyReadyButton.disabled = !partyRoomCode;
+  partyLeaveButton.disabled = !partyRoomCode;
+  partyStartButton.hidden = !partyRoomCode || !partyIsHost;
+  partyStartButton.disabled = !partyIsHost || partyPlayers.length < 1 || partyPlayers.some((player) => !player.ready);
+  partyReadyButton.textContent = partyIsReady ? "NOT READY" : "READY UP";
+  partyPlayerCount.textContent = partyPlayers.length + "/8";
+  partyPlayerList.replaceChildren();
+  if (!partyPlayers.length) {
+    const empty = document.createElement("li"); empty.className = "party-empty"; empty.textContent = "No room joined yet."; partyPlayerList.append(empty);
+  } else {
+    for (const player of partyPlayers) {
+      const item = document.createElement("li"); item.className = "party-player";
+      const name = document.createElement("span"); name.textContent = player.name + (player.id === partyClientId ? " (YOU)" : "");
+      const status = document.createElement("strong"); status.textContent = player.host ? "HOST" : player.ready ? "READY" : "NOT READY"; status.className = player.ready ? "is-ready" : "";
+      item.append(name, status); partyPlayerList.append(item);
+    }
+  }
+}
+function setPartyStatus(message) { partyStatus.textContent = message; }
+function clearPartyRoom(message = "You left the room.") {
+  if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+  partyJoinTimer = 0; partyRoomCode = ""; partyIsHost = false; partyIsReady = false; partyPlayers = []; partyNameInput.disabled = false;
+  syncRemotePlayers([]);
+  renderPartyLobby(); setPartyStatus(message);
+}
+function connectPartyServer() {
+  if (partySocket?.readyState === WebSocket.OPEN && partyServerReady) return Promise.resolve(true);
+  if (partySocket?.readyState === WebSocket.CONNECTING) return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => partyServerReady ? resolve(true) : Date.now() - started > 5000 ? resolve(false) : window.setTimeout(check, 100);
+    check();
+  });
+  if (!partyServerUrl) { setPartyStatus("Online rooms are not connected in this build. Solo mini-games are ready."); return false; }
+  partySocket = new WebSocket(partyServerUrl);
+  const socket = partySocket;
+  setPartyStatus("Connecting to the party server...");
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
+    const timeout = window.setTimeout(() => {
+      finish(false);
+      if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) socket.close();
+      setPartyStatus("Party server timed out. Check the connection and try again.");
+    }, 5000);
+    socket.addEventListener("open", () => { setPartyStatus("Waiting for the party server handshake..."); }, { once: true });
+    socket.addEventListener("error", () => { window.clearTimeout(timeout); finish(false); setPartyStatus("Party server unavailable. Start the lobby server on port 3001."); }, { once: true });
+    socket.addEventListener("close", () => {
+      window.clearTimeout(timeout);
+      if (partySocket === socket) partyServerReady = false;
+      if (partySocket === socket && partyRoomCode) clearPartyRoom("Connection lost. Reconnect to the party server.");
+    });
+    socket.addEventListener("message", (event) => {
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === "WELCOME") { window.clearTimeout(timeout); partyServerReady = true; partyClientId = message.playerId; finish(true); }
+      else if (message.type === "ROOM_STATE") {
+        if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+        partyJoinTimer = 0; partyRoomCode = message.code; partyPlayers = Array.isArray(message.players) ? message.players.slice(0, 8) : [];
+        partyIsHost = message.hostId === partyClientId;
+        partyIsReady = Boolean(partyPlayers.find((player) => player.id === partyClientId)?.ready);
+        syncRemotePlayers(partyPlayers);
+        partyNameInput.disabled = true; renderPartyLobby();
+        setPartyStatus(partyIsHost ? "Room created. Share the code with your friends." : "Joined! Waiting for your party.");
+      } else if (message.type === "ROOM_CLOSED") { clearPartyRoom("The host closed this room."); for (const id of remotePlayers.keys()) removeRemotePlayer(id); }
+      else if (message.type === "PLAYER_MOVE") applyRemotePosition(message);
+      else if (message.type === "TILE_WAVE" && state.running && state.mode === "fall") applySharedTileWave(message);
+      else if (message.type === "HAZARD_SPAWN" && state.running && state.mode === "dodge") spawnHazard(message);
+      else if (message.type === "PICKUP_SPAWN" && state.running && state.mode === "speed") spawnPickup(message);
+      else if (message.type === "PICKUP_COLLECTED" && state.running && state.mode === "speed") applySharedPickupCollection(message);
+      else if (message.type === "FREEZE_SIGNAL" && state.running && state.mode === "freeze") {
+        const wasFrozen = state.freezeActive;
+        state.freezeActive = message.signal === "FREEZE";
+        state.freezeUntil = message.startAt + message.durationMs - state.roundStartAt;
+        if (state.freezeActive) {
+          state.velocityX = 0;
+          state.velocityZ = 0;
+          state.dashUntil = 0;
+          statusValue.textContent = "FREEZE! DON'T MOVE!";
+          audio.play("warning");
+        } else {
+          if (wasFrozen) state.freezesSurvived += 1;
+          statusValue.textContent = "MOVE! KEEP GOING!";
+        }
+      }
+      else if (message.type === "MATCH_COMPLETED" && state.running && state.mode === "speed") {
+        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+        finishGame(message.winnerId === partyClientId);
+      }
+      else if (message.type === "PLAYER_ELIMINATED" && state.running && (state.mode === "fall" || state.mode === "dodge" || state.mode === "freeze")) {
+        if (message.playerId === partyClientId) {
+          state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+          finishGame(false);
+        } else if (state.mode === "dodge") {
+          statusValue.textContent = "A PLAYER WAS HIT! KEEP DODGING";
+        } else if (state.mode === "freeze") {
+          statusValue.textContent = "A PLAYER MOVED! KEEP STILL";
+        }
+      }
+      else if (message.type === "MATCH_RESULTS" && state.running && (state.mode === "fall" || state.mode === "dodge" || state.mode === "freeze")) {
+        state.elapsed = Math.min(GAME_DURATION * 1000, Math.max(0, Date.now() - state.roundStartAt));
+        finishGame(Array.isArray(message.winnerIds) && message.winnerIds.includes(partyClientId));
+      }
+      else if (message.type === "MOVE_CORRECT") {
+        if ([message.x, message.y, message.z, message.rotation].every(Number.isFinite)) {
+          character.position.set(message.x, message.y, message.z);
+          character.rotation.y = message.rotation;
+          state.jumpHeight = message.y;
+          state.verticalVelocity = 0;
+          state.velocityX = 0; state.velocityZ = 0;
+        }
+      }
+      else if (message.type === "MATCH_START") {
+        resetRemotePlayerPositions();
+        setMode(message.mode);
+        closePartyLobby();
+        startGame({ startAt: message.startAt, seed: message.seed });
+        partyStatus.textContent = "Match started!";
+      }
+      else if (message.type === "MATCH_TIME_UP") {
+        if (state.running && !state.finished) {
+          state.elapsed = GAME_DURATION * 1000;
+          const won = state.mode === "speed"
+            ? state.pickupsCollected >= 12
+            : state.mode === "loot" ? state.lootScore >= 18 : true;
+          finishGame(won);
+        }
+      }
+      else if (message.type === "ERROR") {
+        if (partyJoinTimer) window.clearTimeout(partyJoinTimer);
+        partyJoinTimer = 0; partyNameInput.disabled = false;
+        setPartyStatus(message.message || "The party server returned an error.");
+      }
+    });
+  });
+}
+let partyLobbyOpener = null;
+async function openPartyLobby() {
+  if (state.running) return;
+  partyLobbyOpener = document.activeElement instanceof HTMLElement ? document.activeElement : openPartyButton;
+  overlay.classList.add("is-hidden"); partyOverlay.hidden = false; renderPartyLobby();
+  partyNameInput.focus({ preventScroll: true });
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server, then refresh this page."); return; }
+  if (partyRoomCode) setPartyStatus("Connected to your party room.");
+}
+function closePartyLobby() {
+  partyOverlay.hidden = true;
+  overlay.classList.remove("is-hidden");
+  if (partyLobbyOpener?.isConnected) partyLobbyOpener.focus({ preventScroll: true });
+  partyLobbyOpener = null;
+}
+document.addEventListener("keydown", (event) => {
+  if (partyOverlay.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closePartyLobby();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [...partyOverlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !partyOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !partyOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+partyOverlay.addEventListener("focusin", (event) => {
+  if (partyOverlay.hidden || partyOverlay.contains(event.target)) return;
+  const firstFocusable = [...partyOverlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .find((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
+  (firstFocusable || partyNameInput).focus({ preventScroll: true });
+});
+async function createPartyRoom() {
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
+  if (partyRoomCode) partySend("LEAVE");
+  clearPartyRoom("Creating your room...");
+  partyNameInput.disabled = true;
+  partySend("CREATE", { name: normalizePlayerName(partyNameInput.value) });
+}
+async function joinPartyRoom() {
+  const code = partyCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (code.length !== 6) { setPartyStatus("Enter a six-character room code."); return; }
+  if (!await connectPartyServer()) { setPartyStatus("Party server unavailable. Start it with npm run server."); return; }
+  if (partyRoomCode) partySend("LEAVE");
+  clearPartyRoom("Joining room...");
+  partyNameInput.disabled = true;
+  partySend("JOIN", { code, name: normalizePlayerName(partyNameInput.value) });
+  partyJoinTimer = window.setTimeout(() => {
+    if (!partyRoomCode) { partyNameInput.disabled = false; setPartyStatus("No response from the server. Try again."); }
+  }, 5000);
+}
+function leavePartyRoom() {
+  if (!partyRoomCode) return;
+  partySend("LEAVE");
+  clearPartyRoom("You left the room.");
+  for (const id of remotePlayers.keys()) removeRemotePlayer(id);
+}
+function startPartyMatch() {
+  if (!partyRoomCode || !partyIsHost) return;
+  if (!partyPlayers.every((player) => player.ready)) { setPartyStatus("Wait until everyone is ready."); return; }
+  partySend("START_MATCH", { mode: state.mode });
+}
+partyCreateButton.addEventListener("click", createPartyRoom);
+partyJoinButton.addEventListener("click", joinPartyRoom);
+partyReadyButton.addEventListener("click", () => {
+  if (!partyRoomCode) return;
+  partyIsReady = !partyIsReady;
+  partySend("READY", { ready: partyIsReady });
+});
+partyLeaveButton.addEventListener("click", leavePartyRoom);
+partyStartButton.addEventListener("click", startPartyMatch);
+partyCopyButton.addEventListener("click", async () => {
+  if (!partyRoomCode) return;
+  try { await navigator.clipboard.writeText(partyRoomCode); setPartyStatus("Room code copied."); }
+  catch { setPartyStatus("Select the room code above to copy it."); }
+});
+openPartyButton.addEventListener("click", openPartyLobby);
+partyCloseButton.addEventListener("click", closePartyLobby);
+partyCodeInput.addEventListener("input", () => { partyCodeInput.value = partyCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); });
+partyCodeInput.addEventListener("keydown", (event) => { if (event.key === "Enter") joinPartyRoom(); });
 
 function showOverlay(kicker, title, copy, buttonText) {
   pauseOverlay.hidden = true;
@@ -604,13 +1332,16 @@ function hideOverlay() {
   showroom.visible = false;
 }
 
-function startGame() {
+function startGame({ startAt, seed } = {}) {
   if (state.running) return;
+  matchRandom = Number.isInteger(seed) ? createSeededRandom(seed) : Math.random;
+  roundPausedAt = 0;
   pauseOverlay.hidden = true;
   state.paused = false;
   resetArena();
   state.running = true;
-  state.countdownRemaining = 3.45;
+  state.roundStartAt = Number.isFinite(startAt) ? startAt : Date.now() + 3450;
+  state.countdownRemaining = Math.max(0, (state.roundStartAt - Date.now()) / 1000);
   countdownValue.textContent = "3";
   countdownOverlay.hidden = false;
   audio.unlock();
@@ -618,16 +1349,31 @@ function startGame() {
   pauseButton.textContent = "PAUSE";
   pauseButton.hidden = false;
   state.finished = false;
+  partyCollisionPending = false;
+  lastPartySyncAt = 0;
   hideOverlay();
+  if (state.mode === "memory") {
+    memoryPanel.hidden = false;
+    gameShell.classList.add("memory-mode");
+    memoryRoundLabel.textContent = "PATTERN 01";
+    memoryStatus.textContent = "GET READY";
+  }
 }
 
 function finishGame(won) {
   if (state.finished) return;
+  stopCrazyGameplay();
+  if (won) crazyGamesBridge?.happyTime();
   state.finished = true;
   state.running = false;
   state.countdownRemaining = 0;
   countdownOverlay.hidden = true;
+  memoryPanel.hidden = true;
+  gameShell.classList.remove("memory-mode");
   audio.play(won ? "win" : "lose");
+  requestGamepadRumble(activeGamepad, won
+    ? { duration: 240, strongMagnitude: 0.32, weakMagnitude: 0.18 }
+    : { duration: 320, strongMagnitude: 0.48, weakMagnitude: 0.24 });
   audio.stopMusic();
   state.paused = false;
   pauseOverlay.hidden = true;
@@ -637,7 +1383,10 @@ function finishGame(won) {
   const survived = Math.min(GAME_DURATION, Math.floor(state.elapsed / 1000));
   const previousAchievements = new Set(getUnlockedAchievementIds(progression));
   const xpEarned = calculateRoundXp(survived, won);
-  progression.xp += xpEarned;
+  const dailyResult = applyDailyResult(dailyChallenge, dailyState, { survivedSeconds: survived, won });
+  dailyState = dailyResult.state;
+  saveDailyState();
+  progression.xp += xpEarned + dailyResult.reward;
   progression.roundsPlayed += 1;
   if (won) progression.wins += 1;
   progression.bestSurvival = Math.max(progression.bestSurvival, survived);
@@ -645,10 +1394,14 @@ function finishGame(won) {
     .filter((id) => !previousAchievements.has(id));
   saveProgress();
   syncProgressUI();
+  syncDailyUI();
   state.bestTime = Math.max(state.bestTime, survived);
+  const waveLabel = document.querySelector(".wave-card .hud-label");
+  if (waveLabel) waveLabel.textContent = "ROUND";
   const performanceLine = state.mode === "fall"
     ? `Wave reached: ${String(state.wave).padStart(2, "0")}`
-    : `Hazards dodged: ${state.hazardsDodged}`;
+    : state.mode === "dodge" ? `Hazards dodged: ${state.hazardsDodged}`
+    : state.mode === "speed" ? `Golden orbs collected: ${state.pickupsCollected}/12` : state.mode === "freeze" ? `Freeze signals survived: ${state.freezesSurvived}` : state.mode === "memory" ? `Patterns completed: ${state.memoryRound - 1}` : `Treasure points: ${state.lootScore}/18`;
   const achievementNames = {
     "first-finish": "FIRST ROUND",
     "club-regular": "CLUB REGULAR",
@@ -659,8 +1412,9 @@ function finishGame(won) {
   const achievementLine = newAchievements.length
     ? ` Achievement unlocked: ${newAchievements.map((id) => achievementNames[id]).join(", ")}!`
     : "";
-  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned} Club XP. Best survival: ${state.bestTime}s.${achievementLine}`;
-  statusValue.textContent = won ? "ARENA CHAMPION!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
+  const dailyLine = dailyResult.newlyCompleted ? ` Daily challenge complete! +${dailyResult.reward} bonus XP.` : "";
+  const resultCopy = `${won ? "Round complete!" : `You survived ${survived} seconds.`} ${performanceLine}. +${xpEarned + dailyResult.reward} Club XP. Best survival: ${state.bestTime}s.${achievementLine}${dailyLine}`;
+  statusValue.textContent = won ? "ARENA CHAMPION!" : state.mode === "loot" ? "NOT ENOUGH TREASURE!" : state.mode === "memory" ? "PATTERN MISSED!" : state.mode === "freeze" ? "YOU MOVED DURING FREEZE!" : (state.mode === "fall" ? "DOWN YOU GO!" : "HAZARD HIT!");
   showOverlay(
     won ? "YOU DID IT" : "BETTER LUCK NEXT TIME",
     won ? "YOU'RE THE<br /><span>CHAMP!</span>" : "OH<br /><span>NO!</span>",
@@ -671,30 +1425,49 @@ function finishGame(won) {
 
 function pauseGame() {
   if (!state.running || state.finished || state.paused) return;
+  stopCrazyGameplay();
   state.paused = true;
+  roundPausedAt = Date.now();
   audio.pause();
   state.velocityX = 0;
   state.velocityZ = 0;
   state.move = { x: 0, y: 0 };
+  state.pointerDown = false;
+  state.pointerId = null;
+  state.pointerType = null;
   resetJoystick();
+  clearMovementKeys(keyState);
   pauseOverlay.hidden = false;
   countdownOverlay.hidden = true;
   pauseButton.textContent = "RESUME";
   statusValue.textContent = "GAME PAUSED";
+  if (!document.hidden) resumeButton.focus();
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (shouldPauseForHiddenPage(document.hidden, state)) pauseGame();
+});
+
+window.addEventListener("blur", () => {
+  if (shouldPauseForFocusLoss(state)) pauseGame();
+});
 
 function resumeGame() {
   if (!state.running || !state.paused) return;
   state.paused = false;
+  if (roundPausedAt) state.roundStartAt += Date.now() - roundPausedAt;
+  roundPausedAt = 0;
   audio.resume();
   pauseOverlay.hidden = true;
+  if (state.countdownRemaining <= 0) startCrazyGameplay();
   if (state.countdownRemaining > 0) {
     countdownOverlay.hidden = false;
     countdownValue.textContent = state.countdownRemaining > 0.45 ? String(Math.ceil(state.countdownRemaining - 0.45)) : "GO!";
     countdownLabel.textContent = state.countdownRemaining > 0.45 ? "GET READY" : "START!";
   }
   pauseButton.textContent = "PAUSE";
-  statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
+  if (!pauseButton.hidden) pauseButton.focus();
+  statusValue.textContent = state.countdownRemaining > 0 ? "GET READY!" : state.mode === "memory" ? "REPEAT THE PATTERN!" : (state.mode === "fall" ? "KEEP MOVING!" : "WATCH THE HAZARDS!");
 }
 
 function togglePause() {
@@ -712,6 +1485,7 @@ function restartGame() {
 }
 
 function quitToMenu() {
+  stopCrazyGameplay();
   state.running = false;
   state.paused = false;
   state.finished = false;
@@ -721,13 +1495,18 @@ function quitToMenu() {
   pauseOverlay.hidden = true;
   resetArena();
   showOverlay("BACK TO THE CLUB", "READY FOR<br /><span>ANOTHER?</span>", "Choose a mini-game and character, then jump back in.", "LET'S PLAY");
+  playButton.focus();
 }
 
 function getKeyboardInput() {
   const keys = keyState;
-  const x = (keys.right || keys.d ? 1 : 0) - (keys.left || keys.a ? 1 : 0);
-  const y = (keys.down || keys.s ? 1 : 0) - (keys.up || keys.w ? 1 : 0);
-  return normalizeVector(x || state.move.x, y || state.move.y);
+  const keyboardX = (keys.right || keys.d ? 1 : 0) - (keys.left || keys.a ? 1 : 0);
+  const keyboardY = (keys.down || keys.s ? 1 : 0) - (keys.up || keys.w ? 1 : 0);
+  const gamepad = getConnectedGamepad(navigator.getGamepads?.());
+  const gamepadMove = getGamepadMovement(gamepad?.axes);
+  const x = keyboardX || gamepadMove.x || state.move.x;
+  const y = keyboardY || gamepadMove.y || state.move.y;
+  return normalizeVector(x, y);
 }
 
 const keyState = { w: false, a: false, s: false, d: false, up: false, down: false, left: false, right: false };
@@ -741,6 +1520,10 @@ window.addEventListener("keydown", (event) => {
   if (key) {
     keyState[key] = true;
     event.preventDefault();
+  }
+  if (state.mode === "memory" && /^Digit[1-4]$/.test(event.code)) {
+    event.preventDefault();
+    handleMemoryTap(Number(event.code.slice(-1)) - 1);
   }
   if (event.code === "Space") {
     event.preventDefault();
@@ -760,15 +1543,20 @@ window.addEventListener("keyup", (event) => {
 });
 
 function jump() {
-  if (!state.running || state.countdownRemaining > 0 || state.falling || state.jumpHeight > 0.04) return;
+  if (!state.running || state.countdownRemaining > 0 || state.mode === "memory") return;
+  if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
+  if (state.falling || state.jumpHeight > 0.04) return;
   state.verticalVelocity = 7.6;
   spawnBurst(character.position.x, 0.06, character.position.z, particleColors.white, 7, 1.0);
   audio.play("jump");
+  requestGamepadRumble(activeGamepad, { duration: 85, strongMagnitude: 0.28, weakMagnitude: 0.12 });
   statusValue.textContent = "NICE HOP!";
 }
 
 function dash() {
-  if (!state.running || state.countdownRemaining > 0 || elapsedTime < state.dashReadyAt) return;
+  if (!state.running || state.countdownRemaining > 0) return;
+  if (state.mode === "freeze" && state.freezeActive) { finishGame(false); return; }
+  if (elapsedTime < state.dashReadyAt) return;
   const input = getKeyboardInput();
   if (!input.x && !input.y) return;
   const forwardX = Math.sin(state.cameraYaw);
@@ -784,6 +1572,7 @@ function dash() {
   state.dashReadyAt = elapsedTime + 1250;
   updateMatchFeedback();
   audio.play("dash");
+  requestGamepadRumble(activeGamepad, { duration: 140, strongMagnitude: 0.5, weakMagnitude: 0.22 });
   statusValue.textContent = "DASH!";
 }
 
@@ -797,7 +1586,7 @@ function updatePlayer(dt) {
   const rightZ = Math.sin(state.cameraYaw);
   const moveX = rightX * input.x + forwardX * -input.y;
   const moveZ = rightZ * input.x + forwardZ * -input.y;
-  const direction = normalizeVector(moveX, moveZ);
+  const direction = state.mode === "freeze" && state.freezeActive ? { x: 0, y: 0 } : normalizeVector(moveX, moveZ);
   const speed = elapsedTime < state.dashUntil ? 10 : 5.2;
   const targetX = direction.x * speed;
   const targetZ = direction.y * speed;
@@ -843,8 +1632,16 @@ function updatePlayer(dt) {
   if (previousJumpHeight > 0.12 && state.jumpHeight === 0 && !state.falling) {
     state.landingTimer = 0.18;
     spawnBurst(character.position.x, 0.08, character.position.z, particleColors.mint, 10, 1.35);
+    requestGamepadRumble(activeGamepad, { duration: 65, strongMagnitude: 0.2, weakMagnitude: 0.1 });
   }
-  if (state.falling && character.position.y < -2.3) finishGame(false);
+  if (state.falling && character.position.y < -2.3) {
+    if (partyRoomCode) partySend("PLAYER_FALLEN", {
+      x: Number(character.position.x.toFixed(3)),
+      y: Number(character.position.y.toFixed(3)),
+      z: Number(character.position.z.toFixed(3))
+    });
+    finishGame(false);
+  }
 
   animateToyCharacter(character, {
     moveAmount: Math.min(1, Math.hypot(direction.x, direction.y)),
@@ -865,10 +1662,11 @@ function updateCamera(dt) {
   }
   const distance = window.matchMedia("(max-width: 700px)").matches ? 9.6 : 10.2;
   const height = window.matchMedia("(max-width: 700px)").matches ? 7.0 : 6.6;
+  const horizontalDistance = Math.cos(state.cameraPitch) * distance;
   cameraDesired.set(
-    character.position.x - Math.sin(state.cameraYaw) * distance,
-    character.position.y + height,
-    character.position.z - Math.cos(state.cameraYaw) * distance
+    character.position.x - Math.sin(state.cameraYaw) * horizontalDistance,
+    character.position.y + height + Math.sin(state.cameraPitch) * distance,
+    character.position.z - Math.cos(state.cameraYaw) * horizontalDistance
   );
   camera.position.lerp(cameraDesired, 1 - Math.exp(-5.5 * dt));
   cameraTarget.set(character.position.x, character.position.y + 1.05, character.position.z);
@@ -879,7 +1677,7 @@ function updateGame(dt) {
   if (state.paused) return;
   elapsedTime += dt * 1000;
   if (!state.running) {
-    if (showroom.visible) {
+    if (showroom.visible && !prefersReducedMotion) {
       character.rotation.y += dt * 0.42;
       animateToyCharacter(character, { moveAmount: 0, jumpHeight: 0, falling: false }, elapsedTime * 0.001);
       halo.rotation.z += dt * 0.28;
@@ -887,7 +1685,7 @@ function updateGame(dt) {
     return;
   }
   if (state.countdownRemaining > 0) {
-    state.countdownRemaining = Math.max(0, state.countdownRemaining - dt);
+    state.countdownRemaining = Math.max(0, (state.roundStartAt - Date.now()) / 1000);
     if (state.countdownRemaining > 0.45) {
       countdownValue.textContent = String(Math.ceil(state.countdownRemaining - 0.45));
       countdownLabel.textContent = "GET READY";
@@ -903,30 +1701,67 @@ function updateGame(dt) {
       return;
     }
   }
-  state.elapsed += dt * 1000;
+  startCrazyGameplay();
+  state.elapsed = Math.max(0, Date.now() - state.roundStartAt);
+  if (state.mode === "memory" && !state.memoryStarted) {
+    state.memoryStarted = true;
+    beginMemorySequence();
+  }
   const remaining = Math.max(0, GAME_DURATION - state.elapsed / 1000);
   timeValue.textContent = String(Math.ceil(remaining));
   if (state.mode === "fall") {
     updateTiles(elapsedTime);
-    if (state.elapsed >= state.nextWaveAt) {
+    if (!partyRoomCode && state.elapsed >= state.nextWaveAt) {
       startWave();
       state.nextWaveAt += WAVE_INTERVAL;
     }
-  } else {
-    if (state.elapsed >= state.nextHazardAt) {
+  } else if (state.mode === "dodge") {
+    if (!partyRoomCode && state.elapsed >= state.nextHazardAt) {
       spawnHazard();
       state.nextHazardAt += Math.max(620, 1180 - state.elapsed * 0.006);
     }
   }
-  updatePlayer(dt);
+  if (state.mode === "freeze") {
+    if (!partyRoomCode) {
+      if (state.freezeActive && state.elapsed >= state.freezeUntil) {
+        state.freezeActive = false;
+        state.freezesSurvived += 1;
+        statusValue.textContent = "MOVE! KEEP GOING!";
+        state.nextFreezeAt = state.elapsed + getNextFreezeDelay(matchRandom) * 1000;
+      } else if (!state.freezeActive && state.elapsed >= state.nextFreezeAt) {
+        state.freezeActive = true;
+        state.freezeUntil = state.elapsed + getFreezeDuration(matchRandom) * 1000;
+        state.velocityX = 0;
+        state.velocityZ = 0;
+        state.dashUntil = 0;
+        statusValue.textContent = "FREEZE! DON'T MOVE!";
+        audio.play("warning");
+      }
+      if (state.freezeActive) {
+        const movement = getKeyboardInput();
+        if (isFreezeInputViolation(movement.x, movement.y)) {
+          finishGame(false);
+          return;
+        }
+      }
+    }
+  }
+  if (state.mode === "memory") updateMemoryMode();
+  else updatePlayer(dt);
   if (state.mode === "dodge") updateHazards(dt);
-  if (remaining <= 0 && !state.falling) finishGame(true);
+  if (state.mode === "speed") {
+    if (!partyRoomCode && pickups.length < 5) spawnPickup();
+    updatePickups(dt);
+  }
+  if (remaining <= 0 && !state.falling && !(partyRoomCode && state.mode === "freeze")) finishGame(state.mode === "speed" ? state.pickupsCollected >= 12 : state.mode === "loot" ? state.lootScore >= 18 : true);
   updateMatchFeedback();
 }
 
 function resize() {
   const width = Math.max(1, container.clientWidth);
   const height = Math.max(1, container.clientHeight);
+  const pixelRatio = getRenderPixelRatio();
+  if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.fov = width < 600 ? 54 : 48;
@@ -934,6 +1769,9 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(container);
+// Keep renderer dimensions and pixel ratio current as mobile browser chrome changes.
+window.addEventListener("resize", resize, { passive: true });
+window.visualViewport?.addEventListener("resize", resize, { passive: true });
 resize();
 
 function bindJoystick() {
@@ -956,35 +1794,70 @@ function bindJoystick() {
     joystickKnob.style.transform = "translate(0, 0)";
   };
   joystick.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || pointerId !== null) return;
     event.preventDefault();
     pointerId = event.pointerId;
-    joystick.setPointerCapture(event.pointerId);
+    try {
+      joystick.setPointerCapture(event.pointerId);
+    } catch {
+      // Window-level listeners below keep the stick usable if capture is unavailable.
+    }
     update(event);
   });
-  joystick.addEventListener("pointermove", (event) => {
+  window.addEventListener("pointermove", (event) => {
     if (event.pointerId === pointerId) update(event);
   });
-  joystick.addEventListener("pointerup", reset);
-  joystick.addEventListener("pointercancel", reset);
+  const endJoystickPointer = (event) => {
+    if (event.pointerId === pointerId) reset();
+  };
+  window.addEventListener("pointerup", endJoystickPointer);
+  window.addEventListener("pointercancel", endJoystickPointer);
+  joystick.addEventListener("lostpointercapture", endJoystickPointer);
   return reset;
 }
 const resetJoystick = bindJoystick();
 
-jumpButton.addEventListener("pointerdown", (event) => { event.preventDefault(); jump(); });
-dashButton.addEventListener("pointerdown", (event) => { event.preventDefault(); dash(); });
+// Use click so touch, mouse, Enter, and Space activate the same action buttons.
+jumpButton.addEventListener("click", jump);
+dashButton.addEventListener("click", dash);
 playButton.addEventListener("click", startGame);
 pauseButton.addEventListener("click", togglePause);
 resumeButton.addEventListener("click", resumeGame);
+
+// Keep keyboard focus inside the pause dialog while it is open.
+pauseOverlay.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const focusable = [...pauseOverlay.querySelectorAll(
+    'button:not([disabled]):not([hidden]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter((element) => element.getClientRects().length > 0);
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !pauseOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !pauseOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 restartButton.addEventListener("click", restartGame);
 quitButton.addEventListener("click", quitToMenu);
 soundButton.addEventListener("click", () => {
-  const muted = audio.toggle();
-  soundButton.textContent = muted ? "SOUND OFF" : "SOUND ON";
-  soundButton.setAttribute("aria-pressed", String(!muted));
-  soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+  if (platformMuted) return;
+  userMuted = !userMuted;
+  syncSoundSetting();
 });
 fallModeButton.addEventListener("click", () => setMode("fall"));
 dodgeModeButton.addEventListener("click", () => setMode("dodge"));
+speedModeButton.addEventListener("click", () => setMode("speed"));
+freezeModeButton.addEventListener("click", () => setMode("freeze"));
+memoryModeButton.addEventListener("click", () => setMode("memory"));
+lootModeButton.addEventListener("click", () => setMode("loot"));
+memoryPads.forEach((pad) => pad.addEventListener("click", () => handleMemoryTap(Number(pad.dataset.pad))));
 characterButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     if (state.running) return;
@@ -1001,33 +1874,107 @@ colorButtons.forEach((button) => {
 });
 
 renderer.domElement.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "mouse" && event.button === 0) {
-    state.pointerDown = true;
-    state.lastPointerX = event.clientX;
-    state.lastPointerY = event.clientY;
-  }
-});
-window.addEventListener("pointermove", (event) => {
-  if (!state.pointerDown) return;
-  const dx = event.clientX - state.lastPointerX;
+  if (event.isPrimary === false || state.pointerDown) return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  if (event.pointerType !== "mouse" && event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  state.pointerDown = true;
+  state.pointerId = event.pointerId;
+  state.pointerType = event.pointerType;
+  state.pointerStartX = event.clientX;
+  state.pointerStartY = event.clientY;
   state.lastPointerX = event.clientX;
   state.lastPointerY = event.clientY;
-  state.cameraYaw -= dx * 0.004;
+  if (event.pointerType !== "mouse") event.preventDefault();
+  try { renderer.domElement.setPointerCapture(event.pointerId); } catch { /* The pointer may already have been cancelled. */ }
 });
-window.addEventListener("pointerup", () => { state.pointerDown = false; });
-window.addEventListener("pointercancel", () => { state.pointerDown = false; });
+window.addEventListener("pointermove", (event) => {
+  if (!state.pointerDown || event.pointerId !== state.pointerId) return;
+  const dx = event.clientX - state.lastPointerX;
+  const dy = event.clientY - state.lastPointerY;
+  state.lastPointerX = event.clientX;
+  state.lastPointerY = event.clientY;
+  if (state.pointerType === "mouse") {
+    state.cameraYaw -= dx * 0.004;
+  } else if (Math.hypot(event.clientX - state.pointerStartX, event.clientY - state.pointerStartY) > 5) {
+    state.cameraYaw -= dx * 0.006;
+    state.cameraPitch = THREE.MathUtils.clamp(state.cameraPitch + dy * 0.004, -0.2, 0.28);
+  }
+});
+const endCameraPointer = (event) => {
+  if (event && event.pointerId !== state.pointerId) return;
+  state.pointerDown = false;
+  state.pointerId = null;
+  state.pointerType = null;
+};
+window.addEventListener("pointerup", endCameraPointer);
+window.addEventListener("pointercancel", endCameraPointer);
+renderer.domElement.addEventListener("lostpointercapture", endCameraPointer);
+
+function resetTouchInput() {
+  resetJoystick();
+  endCameraPointer();
+  state.move = { x: 0, y: 0 };
+  clearMovementKeys(keyState);
+}
+
+// Mobile browsers can cancel active pointers while rotating or suspending a page.
+window.addEventListener("orientationchange", resetTouchInput);
+window.addEventListener("pagehide", resetTouchInput);
+// Release movement when a mobile browser backgrounds the game or loses focus.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetTouchInput();
+});
+window.addEventListener("blur", resetTouchInput);
+
+let previousGamepadButtons = { jump: false, dash: false };
+let previousMemoryPad = null;
+let activeGamepad = null;
+let lastGamepadStatus = "";
+
+window.addEventListener("gamepadconnected", () => {
+  previousGamepadButtons = { jump: false, dash: false };
+});
+window.addEventListener("gamepaddisconnected", () => {
+  previousGamepadButtons = { jump: false, dash: false };
+});
 
 function render() {
+  const gamepad = getConnectedGamepad(navigator.getGamepads?.());
+  activeGamepad = gamepad;
+  const nextGamepadStatus = getGamepadStatus(gamepad);
+  if (nextGamepadStatus !== lastGamepadStatus) {
+    gamepadStatus.textContent = nextGamepadStatus;
+    gamepadStatus.hidden = !nextGamepadStatus;
+    lastGamepadStatus = nextGamepadStatus;
+  }
+  const currentGamepadButtons = getGamepadButtons(gamepad?.buttons);
+  if (currentGamepadButtons.jump && !previousGamepadButtons.jump) jump();
+  if (currentGamepadButtons.dash && !previousGamepadButtons.dash) dash();
+  const currentMemoryPad = getGamepadMemoryPad(gamepad?.buttons);
+  if (currentMemoryPad !== null && currentMemoryPad !== previousMemoryPad && state.mode === "memory") {
+    handleMemoryTap(currentMemoryPad);
+  }
+  previousMemoryPad = currentMemoryPad;
+  previousGamepadButtons = currentGamepadButtons;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = clock.elapsedTime;
+  if (state.running && !state.paused && gamepad) {
+    state.cameraYaw -= getGamepadLook(gamepad.axes, 2) * dt * 2.4;
+    state.cameraPitch = THREE.MathUtils.clamp(state.cameraPitch - getGamepadLook(gamepad.axes, 3) * dt * 1.4, -0.2, 0.28);
+  }
   updateGame(dt);
   updateMatchFeedback();
+  broadcastLocalPosition();
+  updateRemotePlayers(dt);
   updateParticles(dt);
   updateCamera(dt);
-  clouds.forEach((cloud, index) => {
-    cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
-  });
-  decorGroup.rotation.y = Math.sin(now * 0.18) * 0.08;
+  if (!prefersReducedMotion) {
+    clouds.forEach((cloud, index) => {
+      cloud.position.x += Math.sin(now * 0.18 + index) * dt * 0.16;
+    });
+    decorGroup.rotation.y = Math.sin(now * 0.18) * 0.08;
+  }
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(render);
@@ -1040,9 +1987,13 @@ showOverlay(
 );
 setMode("fall");
 syncProgressUI();
+syncDailyUI();
 applyCharacter();
 
 window.addEventListener("beforeunload", () => {
+  if (partyRoomCode) partySend("LEAVE");
+  partySocket?.close();
+  for (const id of remotePlayers.keys()) removeRemotePlayer(id);
   resizeObserver.disconnect();
   renderer.setAnimationLoop(null);
   audio.dispose();

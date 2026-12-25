@@ -84,3 +84,43 @@ export function getUnlockedAchievementIds(stats) {
     ...(stats.xp >= 100 ? ["xp-collector"] : [])
   ];
 }
+
+
+export function isFreezeInputViolation(moveX, moveY, threshold = 0.18) {
+  return Math.hypot(moveX, moveY) > threshold;
+}
+
+export function getFreezeDuration(random = Math.random) {
+  return 1.3 + random() * 0.9;
+}
+
+export function getNextFreezeDelay(random = Math.random) {
+  return 2.8 + random() * 2.2;
+}
+
+
+export function createMemorySequence(length, random = Math.random) {
+  return Array.from({ length: Math.max(1, length) }, () => Math.min(3, Math.floor(random() * 4)));
+}
+
+export function evaluateMemoryTap(sequence, index, tap) {
+  const correct = sequence[index] === tap;
+  return {
+    correct,
+    complete: correct && index === sequence.length - 1,
+    nextIndex: correct ? index + 1 : index
+  };
+}
+
+
+export function getLootValue(random = Math.random) {
+  const roll = random();
+  if (roll < 0.55) return 1;
+  if (roll < 0.85) return 3;
+  return 5;
+}
+
+export function addLootScore(score, value, target = 18) {
+  const nextScore = Math.max(0, score) + Math.max(0, value);
+  return { score: nextScore, complete: nextScore >= target };
+}
