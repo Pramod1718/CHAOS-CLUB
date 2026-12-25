@@ -74,6 +74,7 @@ button { font: inherit; }
 .footer { height: 24px; flex: 0 0 24px; color: #69849a; font-size: 9px; font-weight: 1000; letter-spacing: 1.5px; }
 
 @media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
+  .party-input { font-size: 16px; }
   #app { min-height: 440px; padding-inline: 9px; }
   .topbar { height: 43px; flex-basis: 43px; }
   .brand { font-size: 13px; }
