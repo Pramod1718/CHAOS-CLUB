@@ -727,3 +727,17 @@ button { font: inherit; }
 @media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
   .pause-overlay[hidden] { display: none !important; }
 }
+
+
+/* Avoid sticky hover states on touchscreens */
+@media (hover: none) {
+  .play-button:hover { transform: none; box-shadow: 0 5px 0 #d86d59; }
+  .character-option:hover { border-color: #dce8ee; transform: none; }
+  .color-option:hover { transform: none; }
+  .pause-button:hover { background: #385a7dcc; }
+  .sound-button:hover { background: #4c9a83e8; }
+  .party-launch:hover, .party-action:hover:not(:disabled), .party-close:hover {
+    filter: none;
+    transform: none;
+  }
+}
