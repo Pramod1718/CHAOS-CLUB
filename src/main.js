@@ -1731,6 +1731,9 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(container);
+// Keep renderer dimensions and pixel ratio current as mobile browser chrome changes.
+window.addEventListener("resize", resize, { passive: true });
+window.visualViewport?.addEventListener("resize", resize, { passive: true });
 resize();
 
 function bindJoystick() {
