@@ -676,6 +676,7 @@ button { font: inherit; }
 }
 
 @media (max-width: 420px) and (orientation: portrait) {
+  .camera-hint { bottom: max(108px, calc(env(safe-area-inset-bottom) + 100px)); }
   .topbar-right { gap: 4px; font-size: 7px; letter-spacing: .6px; }
   .game-number { margin-left: 2px; padding: 5px 6px; }
   .hud { inset: 8px 7px auto; gap: 5px; }
@@ -693,6 +694,7 @@ button { font: inherit; }
 }
 
 @media (pointer: coarse) and (orientation: landscape), (any-pointer: coarse) and (orientation: landscape) and (max-height: 560px), (any-pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .camera-hint { bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px)); }
   #app { min-height: 0; }
   .screen-overlay {
     display: block;
