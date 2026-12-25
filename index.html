@@ -115,9 +115,9 @@
             <h2 id="party-title">PARTY <span>LOBBY</span></h2>
             <p class="party-intro">Create a room or join one with a six-character code.</p>
             <label class="party-field-label" for="party-name">YOUR PLAYER NAME</label>
-            <input class="party-input" id="party-name" maxlength="16" autocomplete="nickname" value="Player" />
+            <input class="party-input" id="party-name" type="text" inputmode="text" enterkeyhint="done" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="16" autocomplete="nickname" value="Player" />
             <div class="party-actions"><button class="party-action primary" id="party-create" type="button">CREATE ROOM</button></div>
-            <div class="party-join-row"><input class="party-input party-code-input" id="party-code-input" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" /><button class="party-action" id="party-join" type="button">JOIN</button></div>
+            <div class="party-join-row"><input class="party-input party-code-input" id="party-code-input" type="text" inputmode="text" enterkeyhint="go" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" /><button class="party-action" id="party-join" type="button">JOIN</button></div>
             <div class="party-room-card"><div class="party-room-top"><span>ROOM CODE</span><button id="party-copy" class="party-copy" type="button" disabled>COPY</button></div><strong id="party-room-code">------</strong><small id="party-status" role="status" aria-live="polite">Create a room or enter a code to join.</small></div>
             <div class="party-player-heading"><span>PLAYERS</span><small id="party-player-count">0/8</small></div>
             <ul class="party-player-list" id="party-player-list"><li class="party-empty">No room joined yet.</li></ul>
