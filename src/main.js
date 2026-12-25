@@ -1234,9 +1234,27 @@ function closePartyLobby() {
   partyLobbyOpener = null;
 }
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !partyOverlay.hidden) {
+  if (partyOverlay.hidden) return;
+  if (event.key === "Escape") {
     event.preventDefault();
     closePartyLobby();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [...partyOverlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hidden && element.getClientRects().length > 0);
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !partyOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !partyOverlay.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
   }
 });
 async function createPartyRoom() {
